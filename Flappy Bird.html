@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Simple JavaScript Flappy Bird</title>
+  <style>
+    body {
+      background-color: #222;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+    canvas {
+      border: 3px solid #fff;
+      background-color: #70c5ce; /* Sky blue background */
+      box-shadow: 0 0 20px rgba(0,0,0,0.4);
+    }
+    #instructions {
+      margin-top: 15px;
+      font-size: 18px;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="birdCanvas" width="360" height="500"></canvas>
+  <div id="instructions">Press <strong>SPACEBAR</strong> or <strong>CLICK</strong> to Fly</div>
+
+  <script>
+    const canvas = document.getElementById("birdCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Bird Variables
+    let birdY = 200;
+    const birdX = 60;
+    const birdRadius = 12;
+    const gravity = 0.25;
+    let velocity = 0;
+    const jump = -6;
+    let wingAngle = 0; // For wing flapping animation
+
+    // Pipe Variables
+    let pipes = [];
+    const pipeWidth = 55;
+    const pipeGap = 130; // Size of the opening the bird flies through
+    let frameCount = 0;
+    let score = 0;
+    let gameOver = false;
+
+    // Listen for inputs
+    window.addEventListener("keydown", function(e) {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        handleInput();
+        e.preventDefault(); // Stops the spacebar from scrolling down the page
+      }
+    });
+    canvas.addEventListener("click", handleInput);
+
+    function handleInput() {
+      if (gameOver) {
+        resetGame();
+      } else {
+        velocity = jump; // Instantly propel the bird upwards
+      }
+    }
+
+    function resetGame() {
+      birdY = 200;
+      velocity = 0;
+      pipes = [];
+      frameCount = 0;
+      score = 0;
+      gameOver = false;
+      loop();
+    }
+
+    // Main Game Loop
+    function loop() {
+      if (gameOver) {
+        drawGameOverScreen();
+        return;
+      }
+
+      update();
+      draw();
+
+      // Tells the browser to run this loop smoothly at ~60 frames per second
+      requestAnimationFrame(loop);
+    }
+
+    // 1. Handle Game Logic & Math
+    function update() {
+      frameCount++;
+
+      // Apply Gravity
+      velocity += gravity;
+      birdY += velocity;
+
+      // Check floor and ceiling collisions
+      if (birdY + birdRadius >= canvas.height || birdY - birdRadius <= 0) {
+        gameOver = true;
+      }
+
+      // Spawn a new pair of pipes every 100 frames
+      if (frameCount % 100 === 0) {
+        // Calculate a random height for the top pipe
+        let minHeight = 40;
+        let maxHeight = canvas.height - pipeGap - minHeight;
+        let topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+
+        pipes.push({
+          x: canvas.width,
+          top: topHeight,
+          bottom: canvas.height - topHeight - pipeGap,
+          passed: false
+        });
+      }
+
+      // Process existing pipes
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        pipes[i].x -= 2.5; // Move pipes left
+
+        // Collision Check (Bounding Box vs Circle approximation)
+        if (
+          birdX + birdRadius > pipes[i].x && 
+          birdX - birdRadius < pipes[i].x + pipeWidth
+        ) {
+          // Check if hitting top pipe or bottom pipe
+          if (birdY - birdRadius < pipes[i].top || birdY + birdRadius > canvas.height - pipes[i].bottom) {
+            gameOver = true;
+          }
+        }
+
+        // Track Score
+        if (!pipes[i].passed && pipes[i].x + pipeWidth < birdX) {
+          score++;
+          pipes[i].passed = true;
+        }
+
+        // Delete pipes that move off-screen to keep code running fast
+        if (pipes[i].x + pipeWidth < 0) {
+          pipes.splice(i, 1);
+        }
+      }
+    }
+
+    // 2. Render everything onto the screen
+    function draw() {
+      // Clear previous frame
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw Pipes
+      ctx.fillStyle = "#2ecc71"; // Nice green color
+      pipes.forEach(pipe => {
+        // Top Pipe
+        ctx.fillRect(pipe.x, 0, pipeWidth, pipe.top);
+        // Bottom Pipe
+        ctx.fillRect(pipe.x, canvas.height - pipe.bottom, pipeWidth, pipe.bottom);
+      });
+
+      // Draw Bird
+      ctx.save();
+      ctx.translate(birdX, birdY);
+
+      // Tilt bird based on velocity
+      let angle = Math.min(Math.max(velocity * 3, -30), 70) * Math.PI / 180;
+      ctx.rotate(angle);
+
+      // Body (ellipse)
+      ctx.fillStyle = "#f1c40f"; // Bright yellow
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#d4a017";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Tail
+      ctx.fillStyle = "#e8a800";
+      ctx.beginPath();
+      ctx.moveTo(-11, -2);
+      ctx.lineTo(-16, -5);
+      ctx.lineTo(-15, 0);
+      ctx.lineTo(-16, 4);
+      ctx.lineTo(-11, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Belly (lighter)
+      ctx.fillStyle = "#fef3c0";
+      ctx.beginPath();
+      ctx.ellipse(2, 3, 9, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wing (flapping)
+      wingAngle = Math.sin(frameCount * 0.6) * 1.5;
+      ctx.save();
+      ctx.translate(3, -2);
+      ctx.rotate(wingAngle);
+      ctx.fillStyle = "#e8a800";
+      ctx.beginPath();
+      ctx.ellipse(-5, -2, 12, 6, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#c78c00";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+
+      // Eye (white part)
+      ctx.fillStyle = "white";
+      ctx.beginPath();
+      ctx.arc(8, -4, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye (pupil)
+      ctx.fillStyle = "black";
+      ctx.beginPath();
+      ctx.arc(9.5, -4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Beak
+      ctx.fillStyle = "#e74c3c";
+      ctx.beginPath();
+      ctx.moveTo(14, -1);
+      ctx.lineTo(22, 2);
+      ctx.lineTo(14, 5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      // Draw Score text
+      ctx.fillStyle = "white";
+      ctx.font = "bold 24px Arial";
+      ctx.fillText("Score: " + score, 20, 40);
+    }
+
+    function drawGameOverScreen() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.5)"; // Dim the screen
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "white";
+      ctx.textAlign = "center";
+      
+      ctx.font = "bold 34px Arial";
+      ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
+      
+      ctx.font = "20px Arial";
+      ctx.fillText("Final Score: " + score, canvas.width / 2, canvas.height / 2 + 15);
+      ctx.fillText("Tap or Space to Restart", canvas.width / 2, canvas.height / 2 + 55);
+      
+      ctx.textAlign = "left"; // Reset alignment
+    }
+
+    // Start the game loop initially
+    loop();
+  </script>
+</body>
+</html>
