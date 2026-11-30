@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Optical Illusion</title>
+  <style>
+    :root {
+      --paper: #f8f7f3;
+      --paper-soft: #ffffff;
+      --ink: #242321;
+      --ink-muted: #5f5d57;
+      --line: #dedbd1;
+      --accent: #b7c9be;
+      --accent-dark: #587064;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(183, 201, 190, 0.22), transparent 28rem),
+        linear-gradient(180deg, var(--paper-soft), var(--paper));
+      color: var(--ink);
+      font-family: Helvetica, Arial, sans-serif;
+    }
+
+    main {
+      width: min(1080px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 48px 0;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 42px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      font-size: clamp(2.3rem, 7vw, 5.8rem);
+      font-weight: 400;
+      line-height: 0.95;
+      margin: 0;
+    }
+
+    .tagline {
+      max-width: 280px;
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(320px, 1.05fr);
+      gap: 44px;
+      align-items: center;
+      padding: 56px 0 42px;
+    }
+
+    .story h2,
+    .illusion-panel h2 {
+      margin: 0 0 16px;
+      font-size: clamp(1.45rem, 3vw, 2.25rem);
+      font-weight: 400;
+    }
+
+    .story p {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: clamp(1.05rem, 2vw, 1.25rem);
+      line-height: 1.85;
+    }
+
+    .illusion-panel {
+      padding: 10px 0 0;
+    }
+
+    .illusion-window {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fbfaf6;
+      box-shadow: 0 24px 60px rgba(40, 38, 33, 0.08);
+    }
+
+    .illusion-window.is-paused::before,
+    .illusion-window.is-paused::after {
+      animation-play-state: paused;
+    }
+
+    .illusion-window::before,
+    .illusion-window::after {
+      content: "";
+      position: absolute;
+      inset: -18%;
+      background:
+        repeating-conic-gradient(from 0deg, rgba(36, 35, 33, 0.72) 0deg 8deg, transparent 8deg 16deg),
+        radial-gradient(circle, transparent 0 18%, rgba(183, 201, 190, 0.62) 18% 20%, transparent 20% 100%);
+      border-radius: 50%;
+      transform-origin: center;
+      animation: turn 18s linear infinite;
+      opacity: 0.92;
+    }
+
+    .illusion-window::after {
+      inset: 8%;
+      background:
+        repeating-conic-gradient(from 8deg, transparent 0deg 10deg, rgba(88, 112, 100, 0.42) 10deg 20deg),
+        radial-gradient(circle, #fbfaf6 0 12%, transparent 12% 100%);
+      animation: turnReverse 13s linear infinite;
+      opacity: 0.78;
+    }
+
+    .focus-dot {
+      position: absolute;
+      z-index: 2;
+      width: 16px;
+      height: 16px;
+      left: 50%;
+      top: 50%;
+      border-radius: 50%;
+      background: var(--ink);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 9px rgba(248, 247, 243, 0.86);
+    }
+
+    .play-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 28px;
+      padding: 13px 20px;
+      border: 1px solid rgba(36, 35, 33, 0.24);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--ink);
+      font: 600 0.95rem/1 Helvetica, Arial, sans-serif;
+      cursor: pointer;
+      box-shadow: 0 12px 28px rgba(36, 35, 33, 0.1);
+      transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .play-button:hover,
+    .play-button:focus-visible {
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 16px 34px rgba(36, 35, 33, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .play-button::before,
+    .play-button::after {
+      content: "";
+      display: block;
+      flex: 0 0 auto;
+      transition: all 0.18s ease;
+    }
+
+    .play-button::before {
+      width: 0;
+      height: 0;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      border-left: 13px solid currentColor;
+    }
+
+    .play-button::after {
+      display: none;
+      opacity: 0;
+    }
+
+    .play-button.is-playing::before,
+    .play-button.is-playing::after {
+      width: 5px;
+      height: 17px;
+      border: 0;
+      background: currentColor;
+      opacity: 1;
+    }
+
+    .play-button.is-playing::before {
+      box-shadow: 9px 0 0 currentColor;
+    }
+
+    .play-button.is-playing::after {
+      display: none;
+    }
+
+    .caption {
+      margin: 14px 0 0;
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+    }
+
+    @keyframes turn {
+      to {
+        transform: rotate(360deg) scale(1.02);
+      }
+    }
+
+    @keyframes turnReverse {
+      to {
+        transform: rotate(-360deg) scale(0.96);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .illusion-window::before,
+      .illusion-window::after {
+        animation: none;
+      }
+    }
+
+    @media (max-width: 760px) {
+      main {
+        width: min(100% - 28px, 1080px);
+        padding: 30px 0;
+      }
+
+      header,
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 30px;
+        padding: 36px 0 30px;
+      }
+
+      .tagline {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 class="brand">Optical Illusion</h1>
+      <p class="tagline">A quiet home for patterns that make the eye pause and the mind look twice.</p>
+    </header>
+
+    <section class="hero" aria-label="Optical illusion home page">
+      <div class="story">
+        <h2>The Breathing Rings</h2>
+        <p>
+          Lena watched two quiet rings turn against each other on a pale wall. The center dot never moved, yet it seemed to inhale and drift, as if the pattern had learned to breathe. She blinked, smiled, and realized the motion was not only on the screen; part of it was being painted by her own eyes.
+        </p>
+        <button class="play-button" type="button" aria-label="Play moving illusion and music" aria-pressed="false">Play illusion</button>
+      </div>
+
+      <div class="illusion-panel">
+        <h2>Moving Illusion</h2>
+        <div class="illusion-window is-paused" aria-label="Animated spinning optical illusion demonstration">
+          <span class="focus-dot" aria-hidden="true"></span>
+        </div>
+        <p class="caption">Press play to start the rings and the soft music together. Press again to pause the motion and sound.</p>
+      </div>
+    </section>
+
+    <footer>
+      <span>Soft light, soft black, sharp perception.</span>
+      <span>Home</span>
+    </footer>
+  </main>
+  <script>
+    const illusionWindow = document.querySelector(".illusion-window");
+    const playButton = document.querySelector(".play-button");
+
+    let audioContext;
+    let masterGain;
+    let filter;
+    let delay;
+    let feedback;
+    let musicVoices = [];
+    let chordTimer;
+    let chordIndex = 0;
+
+    const chords = [
+      [196, 246.94, 293.66, 369.99],
+      [174.61, 220, 261.63, 329.63],
+      [164.81, 207.65, 246.94, 311.13],
+      [185, 233.08, 277.18, 349.23]
+    ];
+
+    function createMusic() {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioContext.createGain();
+      filter = audioContext.createBiquadFilter();
+      delay = audioContext.createDelay(4);
+      feedback = audioContext.createGain();
+
+      masterGain.gain.value = 0;
+      filter.type = "lowpass";
+      filter.frequency.value = 900;
+      filter.Q.value = 0.7;
+      delay.delayTime.value = 0.42;
+      feedback.gain.value = 0.28;
+
+      masterGain.connect(filter);
+      filter.connect(audioContext.destination);
+      filter.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(audioContext.destination);
+
+      chords[0].forEach((frequency, index) => {
+        const oscillator = audioContext.createOscillator();
+        const voiceGain = audioContext.createGain();
+        const shimmer = audioContext.createOscillator();
+        const shimmerDepth = audioContext.createGain();
+
+        oscillator.type = index % 2 === 0 ? "sine" : "triangle";
+        oscillator.frequency.value = frequency;
+        oscillator.detune.value = index % 2 === 0 ? -5 : 6;
+        voiceGain.gain.value = 0.025;
+        shimmer.type = "sine";
+        shimmer.frequency.value = 0.05 + index * 0.025;
+        shimmerDepth.gain.value = 0.008;
+
+        shimmer.connect(shimmerDepth);
+        shimmerDepth.connect(voiceGain.gain);
+        oscillator.connect(voiceGain);
+        voiceGain.connect(masterGain);
+
+        oscillator.start();
+        shimmer.start();
+        musicVoices.push({ oscillator, voiceGain });
+      });
+    }
+
+    function changeChord() {
+      if (!audioContext) {
+        return;
+      }
+
+      chordIndex = (chordIndex + 1) % chords.length;
+      const nextChord = chords[chordIndex];
+      const now = audioContext.currentTime;
+
+      musicVoices.forEach((voice, index) => {
+        voice.oscillator.frequency.cancelScheduledValues(now);
+        voice.oscillator.frequency.setTargetAtTime(nextChord[index], now, 1.9);
+      });
+
+      filter.frequency.cancelScheduledValues(now);
+      filter.frequency.setTargetAtTime(760 + chordIndex * 95, now, 2.2);
+    }
+
+    async function playMusic() {
+      if (!audioContext) {
+        createMusic();
+      }
+
+      if (audioContext.state === "suspended") {
+        await audioContext.resume();
+      }
+
+      masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+      masterGain.gain.setTargetAtTime(0.22, audioContext.currentTime, 0.18);
+
+      if (!chordTimer) {
+        chordTimer = setInterval(changeChord, 5600);
+      }
+    }
+
+    function pauseMusic() {
+      if (!audioContext) {
+        return;
+      }
+
+      masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+      masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.18);
+      clearInterval(chordTimer);
+      chordTimer = null;
+    }
+
+    playButton.addEventListener("click", async () => {
+      const isPlaying = playButton.classList.toggle("is-playing");
+      illusionWindow.classList.toggle("is-paused", !isPlaying);
+      playButton.setAttribute("aria-pressed", String(isPlaying));
+      playButton.setAttribute("aria-label", isPlaying ? "Pause moving illusion and music" : "Play moving illusion and music");
+      playButton.textContent = isPlaying ? "Pause illusion" : "Play illusion";
+
+      if (isPlaying) {
+        await playMusic();
+      } else {
+        pauseMusic();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Math Balloon Pop - Clean Version</title>
+  <style>
+    body {
+      background-color: #2c3e50;
+      color: white;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+    
+    /* Top bar for score and timer (hidden until game starts) */
+    #ui-container {
+      display: flex;
+      justify-content: space-between;
+      width: 500px;
+      margin-bottom: 10px;
+      display: none; /* Hidden at start */
+    }
+    #score-board, #timer-board {
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    #timer-board {
+      color: #ff4757;
+    }
+
+    /* Main Menu Screen Layout */
+    #menu-screen {
+      width: 500px;
+      height: 600px;
+      background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
+      border: 4px solid #fff;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    #menu-screen h1 {
+      font-size: 38px;
+      margin-bottom: 5px;
+      color: #a1c4fd;
+      letter-spacing: 1px;
+    }
+    #menu-screen p {
+      font-size: 18px;
+      margin-bottom: 35px;
+      color: #bbb;
+    }
+
+    /* Menu Buttons */
+    .menu-btn {
+      width: 220px;
+      padding: 15px;
+      margin: 12px;
+      font-size: 20px;
+      font-weight: bold;
+      border: 2px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      transition: transform 0.1s, background-color 0.2s;
+    }
+    .menu-btn:hover {
+      transform: scale(1.05);
+    }
+    #btn-easy { background-color: #2ed573; color: white; }
+    #btn-normal { background-color: #1e90ff; color: white; }
+    #btn-hard { background-color: #ff4757; color: white; }
+
+    /* The Canvas (hidden until game starts) */
+    canvas {
+      background: linear-gradient(to top, #a1c4fd 0%, #c2e9fb 100%);
+      border: 4px solid #fff;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: none; /* Hidden at start */
+    }
+
+    /* Input text box (hidden until game starts) */
+    #answerInput {
+      margin-top: 15px;
+      padding: 10px;
+      font-size: 22px;
+      width: 200px;
+      text-align: center;
+      border: 3px solid #fff;
+      border-radius: 5px;
+      outline: none;
+      background-color: #34495e;
+      color: white;
+      display: none; /* Hidden at start */
+    }
+    #answerInput::placeholder {
+      color: #bbb;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <div id="score-board">Score: 0</div>
+    <div id="timer-board">Time Left: 2:00</div>
+  </div>
+  
+  <div id="menu-screen">
+    <h1>MATH BALLOON POP</h1>
+    <p>Select your difficulty to begin:</p>
+    <button class="menu-btn" id="btn-easy" data-difficulty="easy">Easy</button>
+    <button class="menu-btn" id="btn-normal" data-difficulty="normal">Normal</button>
+    <button class="menu-btn" id="btn-hard" data-difficulty="hard">Hard</button>
+  </div>
+    
+  <canvas id="gameCanvas" width="500" height="600"></canvas>
+  
+  <input type="number" id="answerInput" placeholder="Type answer here..." autocomplete="off">
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const answerInput = document.getElementById("answerInput");
+    const scoreBoard = document.getElementById("score-board");
+    const timerBoard = document.getElementById("timer-board");
+    const menuScreen = document.getElementById("menu-screen");
+    const uiContainer = document.getElementById("ui-container");
+
+    // Core Game States
+    let balloons = [];
+    let score = 0;
+    let totalBalloonsSpawned = 0; 
+    let spawnTimer = 0;
+    let gameOver = false;
+    let gameStarted = false;
+    let countdownInterval;
+
+    let timeLeft = 120; 
+    const colors = ["#ff4757", "#2ed573", "#1e90ff", "#ffa502", "#9b59b6", "#ff6b81"];
+
+    // DIFFICULTY PROFILES
+    let currentDifficulty = "hard";
+    const difficultySettings = {
+      easy: {
+        initialSpawnRate: 160, 
+        minSpawnRate: 90,
+        speedMin: 0.6,         
+        speedMax: 1.0,
+        mathMax: 6             
+      },
+      normal: {
+        initialSpawnRate: 130, 
+        minSpawnRate: 65,
+        speedMin: 0.9,
+        speedMax: 1.5,
+        mathMax: 10            
+      },
+      hard: {
+        initialSpawnRate: 105, 
+        minSpawnRate: 45,
+        speedMin: 1.3,         
+        speedMax: 2.3,
+        mathMax: 12            
+      }
+    };
+    
+    let spawnRate;
+
+    // Attach Event Listeners to Buttons Programmatically (Prevents browser blockages)
+    document.querySelectorAll('.menu-btn').forEach(button => {
+      button.addEventListener('click', function() {
+        const selectedDiff = this.getAttribute('data-difficulty');
+        startGame(selectedDiff);
+      });
+    });
+
+    function startGame(difficulty) {
+      currentDifficulty = difficulty;
+      spawnRate = difficultySettings[currentDifficulty].initialSpawnRate;
+      
+      // Swap Displays: Hide Menu, Show Game Elements
+      menuScreen.style.display = "none";
+      canvas.style.display = "block";
+      uiContainer.style.display = "flex";
+      answerInput.style.display = "block";
+      
+      gameStarted = true;
+      answerInput.focus();
+
+      // Instantly spawn the very first balloon right away
+      spawnBalloon();
+      spawnTimer = 0;
+
+      // Start Countdown Clock
+      countdownInterval = setInterval(function() {
+        if (timeLeft > 0 && !gameOver) {
+          timeLeft--;
+          updateTimerDisplay();
+        } else if (timeLeft <= 0) {
+          gameOver = true;
+          clearInterval(countdownInterval);
+        }
+      }, 1000);
+
+      // Fire up the animation engine loop
+      loop();
+    }
+
+    // Lock focus back to the input box if player clicks the screen during active play
+    document.addEventListener("click", () => {
+      if (gameStarted && !gameOver) answerInput.focus();
+    });
+
+    answerInput.addEventListener("input", function() {
+      if (gameOver) return; 
+      const playerAnswer = parseInt(answerInput.value);
+
+      for (let i = 0; i < balloons.length; i++) {
+        if (balloons[i].answer === playerAnswer) {
+          score += 1;
+          updateScore();
+          balloons.splice(i, 1); 
+          answerInput.value = ""; 
+          break; 
+        }
+      }
+    });
+
+    function updateScore() {
+      scoreBoard.innerText = "Score: " + score;
+    }
+
+    function updateTimerDisplay() {
+      let minutes = Math.floor(timeLeft / 60);
+      let seconds = timeLeft % 60;
+      if (seconds < 10) seconds = "0" + seconds;
+      timerBoard.innerText = `Time Left: ${minutes}:${seconds}`;
+    }
+
+    function createMathProblem() {
+      const types = ["+", "-"];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const max = difficultySettings[currentDifficulty].mathMax;
+      let num1, num2, question, answer;
+
+      if (type === "+") {
+        num1 = Math.floor(Math.random() * max) + 1; 
+        num2 = Math.floor(Math.random() * max) + 1; 
+        question = `${num1} + ${num2}`;
+        answer = num1 + num2;
+      } else {
+        num1 = Math.floor(Math.random() * (max * 1.5)) + 3;  
+        num2 = Math.floor(Math.random() * num1);    
+        question = `${num1} - ${num2}`;
+        answer = num1 - num2;
+      }
+
+      return { question, answer };
+    }
+
+    function spawnBalloon() {
+      const radius = 35;
+      const problemData = createMathProblem();
+      const config = difficultySettings[currentDifficulty];
+      
+      let calculatedSpeed = Math.random() * (config.speedMax - config.speedMin) + config.speedMin;
+
+      const balloon = {
+        x: Math.random() * (canvas.width - radius * 2) + radius,
+        y: canvas.height + radius,
+        radius: radius,
+        speed: calculatedSpeed, 
+        color: colors[Math.floor(Math.random() * colors.length)],
+        question: problemData.question,
+        answer: problemData.answer
+      };
+      
+      balloons.push(balloon);
+      totalBalloonsSpawned++; 
+    }
+
+    function loop() {
+      if (gameOver) {
+        drawGameOverScreen();
+        return; 
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      spawnTimer++;
+      if (spawnTimer >= spawnRate) {
+        spawnBalloon();
+        spawnTimer = 0;
+        if (spawnRate > difficultySettings[currentDifficulty].minSpawnRate) spawnRate -= 2; 
+      }
+
+      for (let i = balloons.length - 1; i >= 0; i--) {
+        let b = balloons[i];
+        b.y -= b.speed; 
+
+        if (b.y + b.radius < 0) {
+          score -= 1; 
+          updateScore();
+          balloons.splice(i, 1); 
+          continue;
+        }
+
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y + b.radius);
+        ctx.lineTo(b.x - 7, b.y + b.radius + 10);
+        ctx.lineTo(b.x + 7, b.y + b.radius + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(0,0,0,0.2)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y + b.radius + 10);
+        ctx.lineTo(b.x, b.y + b.radius + 35);
+        ctx.stroke();
+
+        ctx.fillStyle = "white";
+        ctx.font = "bold 16px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "black";
+        ctx.shadowBlur = 4;
+        ctx.fillText(b.question, b.x, b.y);
+        ctx.shadowBlur = 0; 
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    function drawGameOverScreen() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.85)"; 
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.textAlign = "center";
+      
+      ctx.fillStyle = "#ff4757";
+      ctx.font = "bold 42px Arial";
+      ctx.fillText("TIME'S UP!", canvas.width / 2, canvas.height / 2 - 100);
+      
+      let accuracy = 0;
+      if (totalBalloonsSpawned > 0 && score > 0) {
+        accuracy = Math.round((score / totalBalloonsSpawned) * 100);
+      }
+
+      let gradeText = "";
+      let gradeColor = "";
+
+      if (accuracy > 90) {
+        gradeText = "Excellent";
+        gradeColor = "#2ed573"; 
+      } else if (accuracy >= 80) {
+        gradeText = "Good";
+        gradeColor = "#1e90ff"; 
+      } else if (accuracy >= 70) {
+        gradeText = "Average";
+        gradeColor = "#ffa502"; 
+      } else if (accuracy >= 60) {
+        gradeText = "Below Average";
+        gradeColor = "#ff6b81"; 
+      } else {
+        gradeText = "You need more training";
+        gradeColor = "#ff4757"; 
+      }
+
+      ctx.fillStyle = "white";
+      ctx.font = "18px Arial";
+      ctx.fillText(`Difficulty Preset: ${currentDifficulty.toUpperCase()}`, canvas.width / 2, canvas.height / 2 - 50);
+      ctx.font = "22px Arial";
+      ctx.fillText(`Balloons Spawned: ${totalBalloonsSpawned}`, canvas.width / 2, canvas.height / 2 - 15);
+      ctx.fillText(`Your Clean Score: ${score}`, canvas.width / 2, canvas.height / 2 + 15);
+      
+      ctx.font = "bold 26px Arial";
+      ctx.fillText(`Accuracy: ${accuracy}%`, canvas.width / 2, canvas.height / 2 + 60);
+
+      ctx.fillStyle = gradeColor;
+      ctx.font = "bold 32px Arial";
+      ctx.fillText(gradeText, canvas.width / 2, canvas.height / 2 + 110);
+      
+      ctx.font = "16px Arial";
+      ctx.fillStyle = "#bbb";
+      ctx.fillText("Refresh the page to try again", canvas.width / 2, canvas.height / 2 + 170);
+      
+      ctx.textAlign = "left"; 
+      answerInput.disabled = true;
+      answerInput.blur();
+    }
+  </script>
+</body>
+</html>
