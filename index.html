@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090b0f">
+  <title>Explore Apps</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="images/apple-touch-icon.png">
+  <style>
+    :root {
+      --bg: #090b0f;
+      --card: #141820;
+      --card-hover: #1b212c;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #ffffff;
+      --muted: rgba(235, 235, 245, 0.62);
+      --green: #30d158;
+      --blue: #0a84ff;
+      --amber: #ff9f0a;
+      --purple: #bf5af2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(48, 209, 88, 0.14), transparent 36rem),
+        radial-gradient(circle at 85% 15%, rgba(10, 132, 255, 0.12), transparent 34rem),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding: calc(28px + env(safe-area-inset-top, 0px)) 20px calc(32px + env(safe-area-inset-bottom, 0px));
+    }
+
+    main {
+      width: min(760px, 100%);
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.9rem, 5vw, 2.6rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 620px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .app-card.featured {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .app-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px;
+      border-radius: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: inherit;
+      text-decoration: none;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .app-card:hover {
+      background: var(--card-hover);
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-2px);
+    }
+
+    .app-card:active {
+      transform: scale(0.98);
+    }
+
+    .app-card.featured {
+      border-color: rgba(48, 209, 88, 0.3);
+      background: linear-gradient(135deg, rgba(48, 209, 88, 0.1), rgba(20, 24, 32, 0.96) 55%);
+    }
+
+    .icon-box {
+      width: 58px;
+      height: 58px;
+      border-radius: 15px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 1.65rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .icon-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .icon-box.blue {
+      background: rgba(10, 132, 255, 0.16);
+      color: #64d2ff;
+    }
+
+    .icon-box.amber {
+      background: rgba(255, 159, 10, 0.16);
+      color: #ffd60a;
+    }
+
+    .icon-box.purple {
+      background: rgba(191, 90, 242, 0.16);
+      color: #da8fff;
+    }
+
+    .card-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(48, 209, 88, 0.18);
+      color: var(--green);
+    }
+
+    .card-desc {
+      margin: 4px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .chevron {
+      color: rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .tip {
+      margin-top: 22px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="eyebrow">Project Explore</span>
+      <h1>Mini Web Apps</h1>
+      <p class="subtitle">Choose an app below to launch directly in your browser.</p>
+    </header>
+
+    <section class="grid" aria-label="Available apps">
+      <a class="app-card featured" href="Workout-Timer.html">
+        <div class="icon-box">
+          <img src="images/apple-touch-icon.png" alt="Workout Timer icon">
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Workout Timer</h2>
+            <span class="badge">iPhone Ready</span>
+          </div>
+          <p class="card-desc">HIIT, Tabata, EMOM, and custom interval timer with gym bell cues and history.</p>
+        </div>
+        <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </a>
+
+      <a class="app-card" href="Flappy-Bird.html">
+        <div class="icon-box amber" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 7h.01"></path>
+            <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+            <path d="m20 7 2 .5-2 .5"></path>
+            <path d="M10 18v3"></path>
+            <path d="M14 17.75V21"></path>
+            <path d="M7 18a6 6 0 0 0 3.84-10.61"></path>
+          </svg>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Flappy Bird</h2>
+          </div>
+          <p class="card-desc">Classic tap-to-fly arcade obstacle challenge.</p>
+        </div>
+        <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </a>
+
+      <a class="app-card" href="Math-Balloon-Pop.html">
+        <div class="icon-box blue" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16c3.5 0 6-3 6-7a6 6 0 1 0-12 0c0 4 2.5 7 6 7Z"></path>
+            <path d="M12 16v5"></path>
+            <path d="M10 9h4"></path>
+            <path d="M12 7v4"></path>
+          </svg>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Math Balloon Pop</h2>
+          </div>
+          <p class="card-desc">Pop the right answer balloons in a fast-paced math game.</p>
+        </div>
+        <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </a>
+
+      <a class="app-card" href="Optical-Illusion.html">
+        <div class="icon-box purple" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="5"></circle>
+            <circle cx="12" cy="12" r="1.5"></circle>
+          </svg>
+        </div>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">Optical Illusion</h2>
+          </div>
+          <p class="card-desc">Interactive visual perception experiments and illusions.</p>
+        </div>
+        <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </a>
+    </section>
+
+    <div class="tip">
+      <strong>iPhone Tip:</strong> Open <strong>Workout Timer</strong> first before tapping <strong>Share → Add to Home Screen</strong> so your Home Screen icon launches the timer directly.
+    </div>
+  </main>
+</body>
+</html>
