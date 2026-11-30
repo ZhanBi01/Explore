@@ -2,179 +2,265 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Simple JavaScript Flappy Bird</title>
+  <!-- ✅ Viewport: covers iPhone 15 notch/Dynamic Island & prevents user scaling -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#222222">
+  <title>Flippy Bird</title>
   <style>
-    body {
+    /* ---- Reset & full-screen layout ---- */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent; /* removes blue flash on iOS tap */
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      /* Respect the iPhone 15 Dynamic Island / notch safe areas */
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
       background-color: #222;
-      color: #fff;
-      font-family: Arial, sans-serif;
+      overflow: hidden;           /* no scroll bounce */
+      touch-action: none;         /* prevents browser swipe-down refresh */
+      overscroll-behavior: none;
+    }
+
+    body {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
-      margin: 0;
-      overflow: hidden;
+      height: 100dvh;             /* dvh = dynamic viewport height, accounts for browser chrome */
     }
+
+    /* ---- Canvas ---- */
     canvas {
+      display: block;
+      /* Canvas fills available space while keeping its 9:16-ish aspect ratio */
+      max-width: 100%;
+      max-height: 100%;
       border: 3px solid #fff;
-      background-color: #70c5ce; /* Sky blue background */
-      box-shadow: 0 0 20px rgba(0,0,0,0.4);
+      background-color: #70c5ce;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+      /* Scale with the wrapper */
+      width: auto;
+      height: auto;
     }
+
+    /* ---- Instruction bar ---- */
     #instructions {
-      margin-top: 15px;
-      font-size: 18px;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      font-size: clamp(13px, 4vw, 18px);  /* scales nicely from phones to tablets */
       letter-spacing: 1px;
+      margin-top: 12px;
+      text-align: center;
+      padding: 0 16px;
+      /* Keep it inside the safe area on landscape iPhones */
+      padding-bottom: env(safe-area-inset-bottom);
     }
   </style>
 </head>
 <body>
 
-  <canvas id="birdCanvas" width="360" height="500"></canvas>
-  <div id="instructions">Press <strong>SPACEBAR</strong> or <strong>CLICK</strong> to Fly</div>
+  <canvas id="birdCanvas"></canvas>
+  <div id="instructions">👆 <strong>TAP</strong> to Fly &nbsp;|&nbsp; <strong>SPACE / ↑</strong> on keyboard</div>
 
   <script>
+    /* ============================================================
+       CANVAS SETUP — dynamic sizing for iPhone 15 & all screens
+       iPhone 15 logical resolution: 393 × 852 pt (3× Retina)
+    ============================================================ */
     const canvas = document.getElementById("birdCanvas");
-    const ctx = canvas.getContext("2d");
+    const ctx    = canvas.getContext("2d");
 
-    // Bird Variables
-    let birdY = 200;
-    const birdX = 60;
-    const birdRadius = 12;
-    const gravity = 0.25;
-    let velocity = 0;
-    const jump = -6;
-    let wingAngle = 0; // For wing flapping animation
+    // Design dimensions (the "world" coordinates the game logic uses)
+    const DESIGN_W = 360;
+    const DESIGN_H = 640;
 
-    // Pipe Variables
-    let pipes = [];
-    const pipeWidth = 55;
-    const pipeGap = 130; // Size of the opening the bird flies through
-    let frameCount = 0;
-    let score = 0;
-    let gameOver = false;
+    let scale = 1; // canvas CSS pixels → design pixels
 
-    // Listen for inputs
-    window.addEventListener("keydown", function(e) {
-      if (e.code === "Space" || e.code === "ArrowUp") {
-        handleInput();
-        e.preventDefault(); // Stops the spacebar from scrolling down the page
-      }
+    function resizeCanvas() {
+      // Available space inside safe-area padding
+      const availW = window.innerWidth;
+      const availH = window.innerHeight;
+
+      // Fit the design rectangle inside available space
+      const scaleW = availW  / DESIGN_W;
+      const scaleH = availH  / DESIGN_H;
+      scale = Math.min(scaleW, scaleH);
+
+      // Physical pixel size (sharp on Retina / high-DPI screens)
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width  = Math.round(DESIGN_W * scale * dpr);
+      canvas.height = Math.round(DESIGN_H * scale * dpr);
+
+      // CSS size (logical pixels)
+      canvas.style.width  = Math.round(DESIGN_W * scale) + "px";
+      canvas.style.height = Math.round(DESIGN_H * scale) + "px";
+
+      // Keep ctx in design-pixel space for all drawing calls
+      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    }
+
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    // On iOS, the viewport changes when the address bar hides
+    window.addEventListener("orientationchange", () => {
+      setTimeout(resizeCanvas, 300);
     });
-    canvas.addEventListener("click", handleInput);
 
+    /* ============================================================
+       GAME VARIABLES
+    ============================================================ */
+    let birdY      = 220;
+    const birdX    = 60;
+    const birdRadius = 12;
+    const gravity  = 0.25;
+    let velocity   = 0;
+    const jump     = -6;
+    let wingAngle  = 0;
+
+    let pipes      = [];
+    const pipeWidth = 55;
+    const pipeGap  = 145;        // slightly wider gap — easier on small screens
+    let frameCount = 0;
+    let score      = 0;
+    let gameOver   = false;
+    let gameStarted = false;     // show splash until first tap
+
+    /* ============================================================
+       INPUT HANDLING — keyboard + mouse + touch
+    ============================================================ */
     function handleInput() {
+      if (!gameStarted) {
+        gameStarted = true;
+        loop();
+        return;
+      }
       if (gameOver) {
         resetGame();
       } else {
-        velocity = jump; // Instantly propel the bird upwards
+        velocity = jump;
       }
     }
 
+    // Keyboard
+    window.addEventListener("keydown", function(e) {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        handleInput();
+        e.preventDefault();
+      }
+    });
+
+    // Mouse click (desktop)
+    canvas.addEventListener("click", handleInput);
+
+    // Touch (mobile / iPhone) — touchstart = instant, no 300ms delay
+    canvas.addEventListener("touchstart", function(e) {
+      e.preventDefault();         // blocks scroll & double-tap zoom
+      handleInput();
+    }, { passive: false });
+
+    // Also listen on the whole body so a tap anywhere works
+    document.body.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+      handleInput();
+    }, { passive: false });
+
+    /* ============================================================
+       GAME LOGIC
+    ============================================================ */
     function resetGame() {
-      birdY = 200;
-      velocity = 0;
-      pipes = [];
+      birdY      = 220;
+      velocity   = 0;
+      pipes      = [];
       frameCount = 0;
-      score = 0;
-      gameOver = false;
+      score      = 0;
+      gameOver   = false;
+      gameStarted = true;
       loop();
     }
 
-    // Main Game Loop
-    function loop() {
-      if (gameOver) {
-        drawGameOverScreen();
-        return;
-      }
-
-      update();
-      draw();
-
-      // Tells the browser to run this loop smoothly at ~60 frames per second
-      requestAnimationFrame(loop);
-    }
-
-    // 1. Handle Game Logic & Math
     function update() {
       frameCount++;
 
-      // Apply Gravity
       velocity += gravity;
-      birdY += velocity;
+      birdY    += velocity;
 
-      // Check floor and ceiling collisions
-      if (birdY + birdRadius >= canvas.height || birdY - birdRadius <= 0) {
+      // Floor & ceiling
+      if (birdY + birdRadius >= DESIGN_H || birdY - birdRadius <= 0) {
         gameOver = true;
       }
 
-      // Spawn a new pair of pipes every 100 frames
+      // Spawn pipes every 100 frames
       if (frameCount % 100 === 0) {
-        // Calculate a random height for the top pipe
-        let minHeight = 40;
-        let maxHeight = canvas.height - pipeGap - minHeight;
-        let topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
-
-        pipes.push({
-          x: canvas.width,
-          top: topHeight,
-          bottom: canvas.height - topHeight - pipeGap,
-          passed: false
-        });
+        const minH    = 40;
+        const maxH    = DESIGN_H - pipeGap - minH;
+        const topH    = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
+        pipes.push({ x: DESIGN_W, top: topH, bottom: DESIGN_H - topH - pipeGap, passed: false });
       }
 
-      // Process existing pipes
+      // Move & check pipes
       for (let i = pipes.length - 1; i >= 0; i--) {
-        pipes[i].x -= 2.5; // Move pipes left
+        pipes[i].x -= 2.5;
 
-        // Collision Check (Bounding Box vs Circle approximation)
+        // Collision
         if (
-          birdX + birdRadius > pipes[i].x && 
+          birdX + birdRadius > pipes[i].x &&
           birdX - birdRadius < pipes[i].x + pipeWidth
         ) {
-          // Check if hitting top pipe or bottom pipe
-          if (birdY - birdRadius < pipes[i].top || birdY + birdRadius > canvas.height - pipes[i].bottom) {
+          if (birdY - birdRadius < pipes[i].top ||
+              birdY + birdRadius > DESIGN_H - pipes[i].bottom) {
             gameOver = true;
           }
         }
 
-        // Track Score
+        // Score
         if (!pipes[i].passed && pipes[i].x + pipeWidth < birdX) {
           score++;
           pipes[i].passed = true;
         }
 
-        // Delete pipes that move off-screen to keep code running fast
+        // Remove off-screen
         if (pipes[i].x + pipeWidth < 0) {
           pipes.splice(i, 1);
         }
       }
     }
 
-    // 2. Render everything onto the screen
-    function draw() {
-      // Clear previous frame
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw Pipes
-      ctx.fillStyle = "#2ecc71"; // Nice green color
+    /* ============================================================
+       DRAWING
+    ============================================================ */
+    function drawPipes() {
       pipes.forEach(pipe => {
-        // Top Pipe
+        // Green body
+        ctx.fillStyle = "#2ecc71";
         ctx.fillRect(pipe.x, 0, pipeWidth, pipe.top);
-        // Bottom Pipe
-        ctx.fillRect(pipe.x, canvas.height - pipe.bottom, pipeWidth, pipe.bottom);
-      });
+        ctx.fillRect(pipe.x, DESIGN_H - pipe.bottom, pipeWidth, pipe.bottom);
 
-      // Draw Bird
+        // Darker rim cap
+        const capH = 14, capExtra = 6;
+        ctx.fillStyle = "#27ae60";
+        ctx.fillRect(pipe.x - capExtra/2, pipe.top - capH, pipeWidth + capExtra, capH);
+        ctx.fillRect(pipe.x - capExtra/2, DESIGN_H - pipe.bottom, pipeWidth + capExtra, capH);
+      });
+    }
+
+    function drawBird() {
       ctx.save();
       ctx.translate(birdX, birdY);
-
-      // Tilt bird based on velocity
       let angle = Math.min(Math.max(velocity * 3, -30), 70) * Math.PI / 180;
       ctx.rotate(angle);
 
-      // Body (ellipse)
-      ctx.fillStyle = "#f1c40f"; // Bright yellow
+      // Body
+      ctx.fillStyle = "#f1c40f";
       ctx.beginPath();
       ctx.ellipse(0, 0, 11, 11, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -185,21 +271,18 @@
       // Tail
       ctx.fillStyle = "#e8a800";
       ctx.beginPath();
-      ctx.moveTo(-11, -2);
-      ctx.lineTo(-16, -5);
-      ctx.lineTo(-15, 0);
-      ctx.lineTo(-16, 4);
-      ctx.lineTo(-11, 2);
-      ctx.closePath();
+      ctx.moveTo(-11, -2); ctx.lineTo(-16, -5);
+      ctx.lineTo(-15,  0); ctx.lineTo(-16,  4);
+      ctx.lineTo(-11,  2); ctx.closePath();
       ctx.fill();
 
-      // Belly (lighter)
+      // Belly
       ctx.fillStyle = "#fef3c0";
       ctx.beginPath();
       ctx.ellipse(2, 3, 9, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Wing (flapping)
+      // Wing
       wingAngle = Math.sin(frameCount * 0.6) * 1.5;
       ctx.save();
       ctx.translate(3, -2);
@@ -213,13 +296,13 @@
       ctx.stroke();
       ctx.restore();
 
-      // Eye (white part)
+      // Eye white
       ctx.fillStyle = "white";
       ctx.beginPath();
       ctx.arc(8, -4, 5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Eye (pupil)
+      // Pupil
       ctx.fillStyle = "black";
       ctx.beginPath();
       ctx.arc(9.5, -4, 2.5, 0, Math.PI * 2);
@@ -228,39 +311,97 @@
       // Beak
       ctx.fillStyle = "#e74c3c";
       ctx.beginPath();
-      ctx.moveTo(14, -1);
-      ctx.lineTo(22, 2);
-      ctx.lineTo(14, 5);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(14, -1); ctx.lineTo(22, 2); ctx.lineTo(14, 5);
+      ctx.closePath(); ctx.fill();
 
       ctx.restore();
+    }
 
-      // Draw Score text
+    function drawBackground() {
+      ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
+
+      // Ground strip
+      ctx.fillStyle = "#c8a86e";
+      ctx.fillRect(0, DESIGN_H - 20, DESIGN_W, 20);
+
+      // Grass on top of ground
+      ctx.fillStyle = "#5cb85c";
+      ctx.fillRect(0, DESIGN_H - 22, DESIGN_W, 5);
+    }
+
+    function drawScore() {
       ctx.fillStyle = "white";
-      ctx.font = "bold 24px Arial";
-      ctx.fillText("Score: " + score, 20, 40);
+      ctx.strokeStyle = "rgba(0,0,0,0.4)";
+      ctx.lineWidth = 3;
+      ctx.font = "bold 28px Arial";
+      ctx.textAlign = "left";
+      ctx.strokeText("Score: " + score, 16, 46);
+      ctx.fillText("Score: " + score, 16, 46);
+    }
+
+    function drawSplash() {
+      ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
+
+      // Title
+      ctx.fillStyle = "white";
+      ctx.textAlign = "center";
+      ctx.font = "bold 42px Arial";
+      ctx.fillText("🐤 Flippy Bird", DESIGN_W / 2, DESIGN_H / 2 - 60);
+
+      ctx.font = "20px Arial";
+      ctx.fillText("Tap anywhere to start", DESIGN_W / 2, DESIGN_H / 2 + 10);
+
+      ctx.font = "15px Arial";
+      ctx.fillStyle = "#ddd";
+      ctx.fillText("or press SPACE / ↑", DESIGN_W / 2, DESIGN_H / 2 + 42);
+
+      ctx.textAlign = "left";
     }
 
     function drawGameOverScreen() {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.5)"; // Dim the screen
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
 
       ctx.fillStyle = "white";
       ctx.textAlign = "center";
-      
-      ctx.font = "bold 34px Arial";
-      ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
-      
-      ctx.font = "20px Arial";
-      ctx.fillText("Final Score: " + score, canvas.width / 2, canvas.height / 2 + 15);
-      ctx.fillText("Tap or Space to Restart", canvas.width / 2, canvas.height / 2 + 55);
-      
-      ctx.textAlign = "left"; // Reset alignment
+
+      ctx.font = "bold 38px Arial";
+      ctx.fillText("GAME OVER", DESIGN_W / 2, DESIGN_H / 2 - 30);
+
+      ctx.font = "22px Arial";
+      ctx.fillText("Score: " + score, DESIGN_W / 2, DESIGN_H / 2 + 12);
+
+      ctx.font = "18px Arial";
+      ctx.fillStyle = "#ffd700";
+      ctx.fillText("👆 Tap to Restart", DESIGN_W / 2, DESIGN_H / 2 + 50);
+
+      ctx.textAlign = "left";
     }
 
-    // Start the game loop initially
-    loop();
+    /* ============================================================
+       MAIN LOOP
+    ============================================================ */
+    function loop() {
+      if (gameOver) {
+        drawBackground();
+        drawPipes();
+        drawBird();
+        drawScore();
+        drawGameOverScreen();
+        return;
+      }
+
+      update();
+      drawBackground();
+      drawPipes();
+      drawBird();
+      drawScore();
+
+      requestAnimationFrame(loop);
+    }
+
+    // Show splash on load — don't start the game loop yet
+    drawSplash();
   </script>
 </body>
 </html>
