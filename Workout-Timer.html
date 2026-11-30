@@ -50,17 +50,19 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #060709;
+      background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
       overflow: hidden;
       touch-action: manipulation;
     }
 
-    /* Desktop framing vs full-screen on iPhone */
+    /* Full-bleed fixed shell on iPhone (avoids iOS standalone 100dvh bottom gap) */
     .viewport-shell {
+      position: fixed;
+      inset: 0;
       width: 100%;
-      height: 100dvh;
+      height: 100%;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -73,18 +75,17 @@
     .app {
       position: relative;
       width: 100%;
-      max-width: 430px;
-      height: 100dvh;
-      max-height: 932px;
+      height: 100%;
       background: var(--bg);
       display: flex;
       flex-direction: column;
-      padding: calc(12px + var(--safe-top)) 18px calc(16px + var(--safe-bottom));
+      padding: calc(10px + var(--safe-top)) 18px calc(12px + var(--safe-bottom));
       overflow: hidden;
     }
 
     @media (min-width: 500px) and (min-height: 760px) {
       .app {
+        max-width: 430px;
         height: min(92dvh, 880px);
         border-radius: 44px;
         border: 1px solid rgba(255, 255, 255, 0.14);
@@ -1276,9 +1277,171 @@
         return { elapsedMs, remainingMs };
       }
 
-      // Web Audio API (unlocked on first iOS tap)
-      function ensureAudio() {
+      // Synthesized PCM WAV cues + Web Audio fallback for reliable iOS Home Screen playback
+      const SAMPLE_RATE = 22050;
+
+      function encodeWavDataUrl(samples) {
+        const buffer = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(buffer);
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + samples.length * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, SAMPLE_RATE, true);
+        view.setUint32(28, SAMPLE_RATE * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, samples.length * 2, true);
+
+        let peak = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const abs = Math.abs(samples[i]);
+          if (abs > peak) peak = abs;
+        }
+        const norm = peak > 0.92 ? 0.92 / peak : 1;
+        for (let i = 0; i < samples.length; i++) {
+          const clamped = Math.max(-1, Math.min(1, samples[i] * norm));
+          view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+        }
+
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        const chunkSize = 8192;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        return 'data:audio/wav;base64,' + btoa(binary);
+      }
+
+      function addBellToBuffer(buf, baseFreq, durationSec, delaySec) {
+        const partials = [
+          { ratio: 1, gain: 0.56, dur: durationSec, tri: false },
+          { ratio: 2, gain: 0.34, dur: durationSec * 0.72, tri: false },
+          { ratio: 2.41, gain: 0.24, dur: durationSec * 0.45, tri: false },
+          { ratio: 3.17, gain: 0.16, dur: durationSec * 0.28, tri: false },
+          { ratio: 1.5, gain: 0.28, dur: 0.035, tri: true }
+        ];
+        const startIdx = Math.floor(delaySec * SAMPLE_RATE);
+        partials.forEach((p) => {
+          const len = Math.min(buf.length - startIdx, Math.floor(p.dur * SAMPLE_RATE));
+          const freq = baseFreq * p.ratio;
+          const attackSamples = Math.max(1, Math.floor(0.004 * SAMPLE_RATE));
+          for (let i = 0; i < len; i++) {
+            const t = i / SAMPLE_RATE;
+            const env = i < attackSamples
+              ? i / attackSamples
+              : Math.pow(0.0005, (i - attackSamples) / Math.max(1, len - attackSamples));
+            const phase = (t * freq) % 1;
+            const wave = p.tri ? (4 * Math.abs(phase - 0.5) - 1) : Math.sin(2 * Math.PI * freq * t);
+            buf[startIdx + i] += wave * p.gain * env;
+          }
+        });
+      }
+
+      function addToneToBuffer(buf, freq, durationSec, gainPeak, delaySec, tri = true) {
+        const startIdx = Math.floor(delaySec * SAMPLE_RATE);
+        const len = Math.min(buf.length - startIdx, Math.floor(durationSec * SAMPLE_RATE));
+        const attackSamples = Math.max(1, Math.floor(0.008 * SAMPLE_RATE));
+        for (let i = 0; i < len; i++) {
+          const t = i / SAMPLE_RATE;
+          const env = i < attackSamples
+            ? i / attackSamples
+            : Math.pow(0.001, (i - attackSamples) / Math.max(1, len - attackSamples));
+          const phase = (t * freq) % 1;
+          const wave = tri ? (4 * Math.abs(phase - 0.5) - 1) : Math.sin(2 * Math.PI * freq * t);
+          buf[startIdx + i] += wave * gainPeak * env;
+        }
+      }
+
+      function buildAudioPool() {
+        const makeBuf = (sec) => new Float32Array(Math.ceil(sec * SAMPLE_RATE));
+
+        const tickBuf = makeBuf(0.1);
+        addToneToBuffer(tickBuf, 1046.5, 0.075, 0.55, 0, true);
+        addToneToBuffer(tickBuf, 2093, 0.045, 0.25, 0, false);
+
+        const prepBuf = makeBuf(0.22);
+        addToneToBuffer(prepBuf, 587.33, 0.18, 0.55, 0, true);
+
+        const workBuf = makeBuf(1.06);
+        addBellToBuffer(workBuf, 1980, 0.4, 0);
+        addBellToBuffer(workBuf, 1980, 0.8, 0.22);
+
+        const restBuf = makeBuf(1.14);
+        addBellToBuffer(restBuf, 1980, 1.1, 0);
+
+        const doneBuf = makeBuf(1.05);
+        addToneToBuffer(doneBuf, 523.25, 0.16, 0.45, 0, true);
+        addToneToBuffer(doneBuf, 659.25, 0.16, 0.45, 0.14, true);
+        addToneToBuffer(doneBuf, 783.99, 0.18, 0.48, 0.28, true);
+        addToneToBuffer(doneBuf, 1046.5, 0.48, 0.58, 0.44, true);
+        addToneToBuffer(doneBuf, 2093, 0.48, 0.28, 0.44, false);
+
+        const specs = {
+          tick: encodeWavDataUrl(tickBuf),
+          prep: encodeWavDataUrl(prepBuf),
+          work: encodeWavDataUrl(workBuf),
+          rest: encodeWavDataUrl(restBuf),
+          done: encodeWavDataUrl(doneBuf)
+        };
+
+        const pool = {};
+        Object.keys(specs).forEach((key) => {
+          const el = new Audio(specs[key]);
+          el.preload = 'auto';
+          el.setAttribute('playsinline', '');
+          pool[key] = el;
+        });
+        return pool;
+      }
+
+      const audioPool = buildAudioPool();
+
+      function ensureAudio(skipPoolKey = null) {
         if (!prefs.soundEnabled) return null;
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch {
+          // Ignore unsupported audioSession
+        }
+
+        // Unlock pre-generated HTMLAudioElements synchronously on user tap
+        Object.keys(audioPool).forEach((key) => {
+          if (key === skipPoolKey) return;
+          const el = audioPool[key];
+          if (el.dataset.unlocked === '1') return;
+          el.muted = true;
+          try {
+            const p = el.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                el.pause();
+                el.currentTime = 0;
+                el.muted = false;
+                el.dataset.unlocked = '1';
+              }).catch(() => {
+                el.muted = false;
+              });
+            } else {
+              el.pause();
+              el.currentTime = 0;
+              el.muted = false;
+              el.dataset.unlocked = '1';
+            }
+          } catch {
+            el.muted = false;
+          }
+        });
+
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return null;
         if (!audioCtx) {
@@ -1295,10 +1458,39 @@
           compressor.connect(audioCtx.destination);
           masterBus = masterGain;
         }
-        if (audioCtx.state === 'suspended') {
+        if (audioCtx.state !== 'running') {
           audioCtx.resume().catch(() => {});
+          try {
+            const silentBuf = audioCtx.createBuffer(1, 1, 22050);
+            const src = audioCtx.createBufferSource();
+            src.buffer = silentBuf;
+            src.connect(audioCtx.destination);
+            src.start(0);
+          } catch {
+            // Ignore
+          }
         }
         return audioCtx;
+      }
+
+      function playPoolClip(key, webAudioFallbackFn) {
+        if (!prefs.soundEnabled) return;
+        const el = audioPool[key];
+        if (el) {
+          try {
+            el.muted = false;
+            el.currentTime = 0;
+            el.dataset.unlocked = '1';
+            const p = el.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => webAudioFallbackFn());
+            }
+            return;
+          } catch {
+            // Fall back to Web Audio
+          }
+        }
+        webAudioFallbackFn();
       }
 
       function playTone(freq, durationSec, type = 'triangle', gainPeak = 0.35, delaySec = 0, endFreq = null) {
@@ -1349,36 +1541,42 @@
       }
 
       function cueCountdownTick() {
-        // Crisp percussive pip for 3-2-1 countdown
-        playTone(1046.5, 0.075, 'triangle', 0.42, 0);
-        playTone(2093, 0.045, 'sine', 0.2, 0);
+        playPoolClip('tick', () => {
+          playTone(1046.5, 0.075, 'triangle', 0.42, 0);
+          playTone(2093, 0.045, 'sine', 0.2, 0);
+        });
       }
 
       function cuePhaseChange(phaseType) {
         triggerFlash();
         if (phaseType === 'work') {
-          // Bright double bell ("DING! DING!")
-          playBellHit(1980, 0.4, 0);
-          playBellHit(1980, 0.8, 0.22);
-          
+          playPoolClip('work', () => {
+            playBellHit(1980, 0.4, 0);
+            playBellHit(1980, 0.8, 0.22);
+          });
           speak('Work');
         } else if (phaseType === 'rest') {
-          // Crisp single bell ("DING!")
-          playBellHit(1980, 1.1, 0);
+          playPoolClip('rest', () => {
+            playBellHit(1980, 1.1, 0);
+          });
           speak('Rest');
         } else if (phaseType === 'prep') {
-          playTone(587.33, 0.18, 'triangle', 0.38, 0);
+          playPoolClip('prep', () => {
+            playTone(587.33, 0.18, 'triangle', 0.38, 0);
+          });
           speak('Get ready');
         }
       }
 
       function cueWorkoutComplete() {
         triggerFlash();
-        playTone(523.25, 0.16, 'triangle', 0.4, 0);
-        playTone(659.25, 0.16, 'triangle', 0.42, 0.14);
-        playTone(783.99, 0.18, 'triangle', 0.45, 0.28);
-        playTone(1046.5, 0.48, 'triangle', 0.52, 0.44);
-        playTone(2093, 0.48, 'sine', 0.28, 0.44);
+        playPoolClip('done', () => {
+          playTone(523.25, 0.16, 'triangle', 0.4, 0);
+          playTone(659.25, 0.16, 'triangle', 0.42, 0.14);
+          playTone(783.99, 0.18, 'triangle', 0.45, 0.28);
+          playTone(1046.5, 0.48, 'triangle', 0.52, 0.44);
+          playTone(2093, 0.48, 'sine', 0.28, 0.44);
+        });
         speak('Workout complete. Great job.');
       }
 
@@ -1463,18 +1661,19 @@
       }
 
       function startWorkout() {
-        ensureAudio();
         if (status === 'completed') {
           resetTimerState();
         }
         const wasIdle = status === 'idle';
+        const firstType = timeline[currentPhaseIndex]?.type;
+        ensureAudio(wasIdle ? firstType : null);
         status = 'running';
         lastTickPerf = performance.now();
         lastTickEpoch = Date.now();
         lastCountdownBeepSec = null;
 
-        if (wasIdle && timeline[currentPhaseIndex]) {
-          cuePhaseChange(timeline[currentPhaseIndex].type);
+        if (wasIdle && firstType) {
+          cuePhaseChange(firstType);
         }
 
         syncWakeLock();
@@ -1557,8 +1756,8 @@
 
       function jumpPhase(direction) {
         if (status === 'idle' || status === 'completed') return;
-        ensureAudio();
         const targetIndex = currentPhaseIndex + direction;
+        ensureAudio(targetIndex >= timeline.length ? 'done' : timeline[targetIndex]?.type);
         if (targetIndex < 0) {
           currentPhaseIndex = 0;
           phaseRemainingMs = timeline[0].duration * 1000;
@@ -1825,7 +2024,7 @@
         prefs.soundEnabled = !prefs.soundEnabled;
         saveJSON(STORAGE_KEYS.SETTINGS, prefs);
         if (prefs.soundEnabled) {
-          ensureAudio();
+          ensureAudio('tick');
           cueCountdownTick();
         }
         renderSoundButton();
@@ -1892,7 +2091,7 @@
           saveJSON(STORAGE_KEYS.SETTINGS, prefs);
           renderSoundButton();
         }
-        ensureAudio();
+        ensureAudio(phaseType);
         cuePhaseChange(phaseType);
       }
 
