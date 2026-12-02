@@ -2,31 +2,66 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Math Balloon Pop - Clean Version</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#2c3e50">
+  <title>Math Balloon Pop</title>
   <style>
-    body {
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
       background-color: #2c3e50;
       color: white;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    body {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
-      margin: 0;
-      overflow: hidden;
+      padding:
+        max(8px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(10px, env(safe-area-inset-left));
     }
-    
+
+    #game-wrapper {
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
     /* Top bar for score and timer (hidden until game starts) */
     #ui-container {
-      display: flex;
+      display: none;
       justify-content: space-between;
-      width: 500px;
-      margin-bottom: 10px;
-      display: none; /* Hidden at start */
+      align-items: center;
+      width: 100%;
+      flex-shrink: 0;
+      padding: 0 4px;
     }
     #score-board, #timer-board {
-      font-size: 24px;
+      font-size: clamp(18px, 4.8vw, 24px);
       font-weight: bold;
       text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
     }
@@ -36,203 +71,594 @@
 
     /* Main Menu Screen Layout */
     #menu-screen {
-      width: 500px;
-      height: 600px;
+      width: 100%;
+      max-width: 500px;
+      flex: 1 1 auto;
+      max-height: 600px;
       background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
       border: 4px solid #fff;
-      border-radius: 10px;
+      border-radius: 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      padding: 20px;
+      text-align: center;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
     #menu-screen h1 {
-      font-size: 38px;
-      margin-bottom: 5px;
+      font-size: clamp(26px, 7.5vw, 38px);
+      margin: 0 0 8px 0;
       color: #a1c4fd;
       letter-spacing: 1px;
     }
     #menu-screen p {
-      font-size: 18px;
-      margin-bottom: 35px;
+      font-size: clamp(15px, 4vw, 18px);
+      margin: 0 0 28px 0;
       color: #bbb;
     }
 
     /* Menu Buttons */
     .menu-btn {
-      width: 220px;
-      padding: 15px;
-      margin: 12px;
-      font-size: 20px;
+      width: min(240px, 80%);
+      min-height: 52px;
+      padding: 14px;
+      margin: 8px 0;
+      font-size: clamp(18px, 4.8vw, 20px);
       font-weight: bold;
       border: 2px solid transparent;
-      border-radius: 8px;
+      border-radius: 10px;
       cursor: pointer;
+      touch-action: manipulation;
       box-shadow: 0 4px 15px rgba(0,0,0,0.2);
       transition: transform 0.1s, background-color 0.2s;
     }
     .menu-btn:hover {
-      transform: scale(1.05);
+      transform: scale(1.03);
+    }
+    .menu-btn:active {
+      transform: scale(0.97);
     }
     #btn-easy { background-color: #2ed573; color: white; }
     #btn-normal { background-color: #1e90ff; color: white; }
     #btn-hard { background-color: #ff4757; color: white; }
 
-    /* The Canvas (hidden until game starts) */
-    canvas {
-      background: linear-gradient(to top, #a1c4fd 0%, #c2e9fb 100%);
-      border: 4px solid #fff;
-      border-radius: 10px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      display: none; /* Hidden at start */
+    /* Responsive Canvas Wrapper (hidden until game starts) */
+    #canvas-container {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      align-items: center;
+      justify-content: center;
+      position: relative;
     }
 
-    /* Input text box (hidden until game starts) */
+    canvas {
+      display: block;
+      background: linear-gradient(to top, #a1c4fd 0%, #c2e9fb 100%);
+      border: 3px solid #fff;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      touch-action: none;
+    }
+
+    /* Controls area below canvas */
+    #controls-area {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #input-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* Input text box (>= 16px prevents iOS Safari zoom) */
     #answerInput {
-      margin-top: 15px;
-      padding: 10px;
+      padding: 8px 12px;
       font-size: 22px;
-      width: 200px;
+      font-weight: bold;
+      width: 180px;
+      max-width: 65%;
       text-align: center;
       border: 3px solid #fff;
-      border-radius: 5px;
+      border-radius: 8px;
       outline: none;
       background-color: #34495e;
       color: white;
-      display: none; /* Hidden at start */
+      -webkit-user-select: text;
+      user-select: text;
     }
     #answerInput::placeholder {
       color: #bbb;
-      font-size: 16px;
+      font-size: 15px;
+      font-weight: normal;
+    }
+    /* Hide number spinners */
+    #answerInput::-webkit-outer-spin-button,
+    #answerInput::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    #toggle-keypad-btn {
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: bold;
+      border: 2px solid rgba(255,255,255,0.45);
+      border-radius: 8px;
+      background-color: #34495e;
+      color: #ecf0f1;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+    #toggle-keypad-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Compact Mobile Touch Keypad (2 rows x 6 cols) */
+    #mobile-keypad {
+      display: none;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 440px;
+    }
+    .key-btn {
+      height: 46px;
+      font-size: 20px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background-color: #3b536b;
+      color: #fff;
+      box-shadow: 0 3px 0 #1f2d3a;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .key-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1f2d3a;
+      background-color: #4b6782;
+    }
+    .key-btn.key-action {
+      background-color: #e67e22;
+      box-shadow: 0 3px 0 #a85914;
+      font-size: 18px;
+    }
+    .key-btn.key-action:active {
+      background-color: #f39c12;
+    }
+    .key-btn.key-clear {
+      background-color: #c0392b;
+      box-shadow: 0 3px 0 #86261c;
+      font-size: 17px;
+    }
+    .key-btn.key-clear:active {
+      background-color: #e74c3c;
+    }
+
+    /* Game Over action buttons */
+    #gameover-actions {
+      display: none;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+    }
+    .gameover-btn {
+      flex: 1;
+      max-width: 180px;
+      min-height: 46px;
+      padding: 10px 14px;
+      font-size: 17px;
+      font-weight: bold;
+      border: 2px solid #fff;
+      border-radius: 8px;
+      color: #fff;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .gameover-btn:active {
+      transform: scale(0.97);
+    }
+    #btn-play-again {
+      background-color: #2ed573;
+    }
+    #btn-back-menu {
+      background-color: #1e90ff;
+    }
+
+    /* Short landscape phone adjustments */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #game-wrapper {
+        gap: 4px;
+      }
+      .key-btn {
+        height: 36px;
+        font-size: 17px;
+      }
+      #answerInput {
+        padding: 4px 10px;
+        font-size: 18px;
+      }
     }
   </style>
 </head>
 <body>
 
-  <div id="ui-container">
-    <div id="score-board">Score: 0</div>
-    <div id="timer-board">Time Left: 2:00</div>
+  <div id="game-wrapper">
+    <div id="ui-container">
+      <div id="score-board">Score: 0</div>
+      <div id="timer-board">Time Left: 2:00</div>
+    </div>
+
+    <div id="menu-screen">
+      <h1>MATH BALLOON POP</h1>
+      <p>Select your difficulty to begin:</p>
+      <button class="menu-btn" id="btn-easy" data-difficulty="easy">Easy</button>
+      <button class="menu-btn" id="btn-normal" data-difficulty="normal">Normal</button>
+      <button class="menu-btn" id="btn-hard" data-difficulty="hard">Hard</button>
+    </div>
+
+    <div id="canvas-container">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div id="controls-area">
+      <div id="input-row">
+        <input type="text" inputmode="numeric" pattern="[0-9]*" id="answerInput" placeholder="Answer..." autocomplete="off">
+        <button type="button" id="toggle-keypad-btn">🔢 Pad</button>
+      </div>
+
+      <div id="mobile-keypad">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn key-action" data-key="backspace" aria-label="Backspace">⌫</button>
+
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-clear" data-key="clear" aria-label="Clear">C</button>
+      </div>
+
+      <div id="gameover-actions">
+        <button type="button" class="gameover-btn" id="btn-play-again">Play Again</button>
+        <button type="button" class="gameover-btn" id="btn-back-menu">Menu</button>
+      </div>
+    </div>
   </div>
-  
-  <div id="menu-screen">
-    <h1>MATH BALLOON POP</h1>
-    <p>Select your difficulty to begin:</p>
-    <button class="menu-btn" id="btn-easy" data-difficulty="easy">Easy</button>
-    <button class="menu-btn" id="btn-normal" data-difficulty="normal">Normal</button>
-    <button class="menu-btn" id="btn-hard" data-difficulty="hard">Hard</button>
-  </div>
-    
-  <canvas id="gameCanvas" width="500" height="600"></canvas>
-  
-  <input type="number" id="answerInput" placeholder="Type answer here..." autocomplete="off">
 
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
+    const canvasContainer = document.getElementById("canvas-container");
     const answerInput = document.getElementById("answerInput");
     const scoreBoard = document.getElementById("score-board");
     const timerBoard = document.getElementById("timer-board");
     const menuScreen = document.getElementById("menu-screen");
     const uiContainer = document.getElementById("ui-container");
+    const controlsArea = document.getElementById("controls-area");
+    const inputRow = document.getElementById("input-row");
+    const mobileKeypad = document.getElementById("mobile-keypad");
+    const toggleKeypadBtn = document.getElementById("toggle-keypad-btn");
+    const gameoverActions = document.getElementById("gameover-actions");
+    const btnPlayAgain = document.getElementById("btn-play-again");
+    const btnBackMenu = document.getElementById("btn-back-menu");
+
+    // Logical design coordinates (keeps gameplay consistent on any screen size)
+    const DESIGN_W = 440;
+    const DESIGN_H = 540;
+
+    // Detect touch-first devices (phones/tablets)
+    const isTouchDevice =
+      window.matchMedia("(pointer: coarse)").matches ||
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0;
+
+    let keypadVisible = isTouchDevice;
+
+    function syncKeypadMode() {
+      if (keypadVisible) {
+        mobileKeypad.style.display = "grid";
+        answerInput.readOnly = true;
+        answerInput.placeholder = "Tap numbers below";
+        toggleKeypadBtn.textContent = "⌨️ Keyboard";
+      } else {
+        mobileKeypad.style.display = "none";
+        answerInput.readOnly = false;
+        answerInput.placeholder = "Type answer...";
+        toggleKeypadBtn.textContent = "🔢 Pad";
+      }
+      resizeCanvas();
+    }
+
+    function resizeCanvas() {
+      if (canvasContainer.style.display === "none" || !gameStarted) return;
+
+      const availW = canvasContainer.clientWidth;
+      const availH = canvasContainer.clientHeight;
+      if (availW <= 0 || availH <= 0) return;
+
+      const scale = Math.min(availW / DESIGN_W, availH / DESIGN_H);
+      const dpr = window.devicePixelRatio || 1;
+
+      const cssW = Math.floor(DESIGN_W * scale);
+      const cssH = Math.floor(DESIGN_H * scale);
+
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.width = cssW + "px";
+      canvas.style.height = cssH + "px";
+
+      // Match top UI bar width to canvas width for clean alignment
+      uiContainer.style.maxWidth = cssW + "px";
+
+      ctx.setTransform((cssW / DESIGN_W) * dpr, 0, 0, (cssH / DESIGN_H) * dpr, 0, 0);
+
+      if (gameOver) {
+        drawFrame();
+        drawGameOverScreen();
+      }
+    }
+
+    function syncViewportHeight() {
+      if (window.visualViewport) {
+        document.body.style.height = window.visualViewport.height + "px";
+      }
+      resizeCanvas();
+    }
+
+    window.addEventListener("resize", syncViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewportHeight);
+    }
+    window.addEventListener("orientationchange", () => {
+      setTimeout(syncViewportHeight, 250);
+    });
 
     // Core Game States
     let balloons = [];
     let score = 0;
-    let totalBalloonsSpawned = 0; 
+    let totalBalloonsSpawned = 0;
     let spawnTimer = 0;
     let gameOver = false;
     let gameStarted = false;
-    let countdownInterval;
+    let countdownInterval = null;
+    let animFrameId = null;
+    let lastFrameTime = 0;
 
-    let timeLeft = 120; 
+    let timeLeft = 120;
     const colors = ["#ff4757", "#2ed573", "#1e90ff", "#ffa502", "#9b59b6", "#ff6b81"];
 
     // DIFFICULTY PROFILES
     let currentDifficulty = "hard";
     const difficultySettings = {
       easy: {
-        initialSpawnRate: 160, 
+        initialSpawnRate: 160,
         minSpawnRate: 90,
-        speedMin: 0.6,         
+        speedMin: 0.6,
         speedMax: 1.0,
-        mathMax: 6             
+        mathMax: 6
       },
       normal: {
-        initialSpawnRate: 130, 
+        initialSpawnRate: 130,
         minSpawnRate: 65,
         speedMin: 0.9,
         speedMax: 1.5,
-        mathMax: 10            
+        mathMax: 10
       },
       hard: {
-        initialSpawnRate: 105, 
+        initialSpawnRate: 105,
         minSpawnRate: 45,
-        speedMin: 1.3,         
+        speedMin: 1.3,
         speedMax: 2.3,
-        mathMax: 12            
+        mathMax: 12
       }
     };
-    
+
     let spawnRate;
 
-    // Attach Event Listeners to Buttons Programmatically (Prevents browser blockages)
-    document.querySelectorAll('.menu-btn').forEach(button => {
-      button.addEventListener('click', function() {
-        const selectedDiff = this.getAttribute('data-difficulty');
+    // Attach Event Listeners to Menu Buttons
+    document.querySelectorAll(".menu-btn").forEach(button => {
+      button.addEventListener("click", function() {
+        const selectedDiff = this.getAttribute("data-difficulty");
         startGame(selectedDiff);
       });
     });
 
+    toggleKeypadBtn.addEventListener("click", () => {
+      keypadVisible = !keypadVisible;
+      syncKeypadMode();
+      if (!keypadVisible && gameStarted && !gameOver) {
+        answerInput.focus();
+      } else {
+        answerInput.blur();
+      }
+    });
+
+    btnPlayAgain.addEventListener("click", () => {
+      startGame(currentDifficulty);
+    });
+
+    btnBackMenu.addEventListener("click", () => {
+      stopTimers();
+      gameStarted = false;
+      gameOver = false;
+      uiContainer.style.display = "none";
+      canvasContainer.style.display = "none";
+      controlsArea.style.display = "none";
+      gameoverActions.style.display = "none";
+      menuScreen.style.display = "flex";
+    });
+
+    function stopTimers() {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+    }
+
     function startGame(difficulty) {
+      stopTimers();
+
       currentDifficulty = difficulty;
       spawnRate = difficultySettings[currentDifficulty].initialSpawnRate;
-      
+
+      // Reset state
+      balloons = [];
+      score = 0;
+      totalBalloonsSpawned = 0;
+      spawnTimer = 0;
+      timeLeft = 120;
+      gameOver = false;
+      gameStarted = true;
+      lastFrameTime = 0;
+
+      updateScore();
+      updateTimerDisplay();
+      answerInput.value = "";
+      answerInput.disabled = false;
+
       // Swap Displays: Hide Menu, Show Game Elements
       menuScreen.style.display = "none";
-      canvas.style.display = "block";
       uiContainer.style.display = "flex";
-      answerInput.style.display = "block";
-      
-      gameStarted = true;
-      answerInput.focus();
+      canvasContainer.style.display = "flex";
+      controlsArea.style.display = "flex";
+      inputRow.style.display = "flex";
+      gameoverActions.style.display = "none";
+
+      syncKeypadMode();
+      resizeCanvas();
+
+      if (!keypadVisible) {
+        answerInput.focus();
+      }
 
       // Instantly spawn the very first balloon right away
       spawnBalloon();
-      spawnTimer = 0;
 
       // Start Countdown Clock
       countdownInterval = setInterval(function() {
         if (timeLeft > 0 && !gameOver) {
           timeLeft--;
           updateTimerDisplay();
-        } else if (timeLeft <= 0) {
-          gameOver = true;
-          clearInterval(countdownInterval);
+        }
+        if (timeLeft <= 0 && !gameOver) {
+          endGame();
         }
       }, 1000);
 
-      // Fire up the animation engine loop
-      loop();
+      animFrameId = requestAnimationFrame(loop);
     }
 
-    // Lock focus back to the input box if player clicks the screen during active play
-    document.addEventListener("click", () => {
-      if (gameStarted && !gameOver) answerInput.focus();
+    function endGame() {
+      gameOver = true;
+      stopTimers();
+      answerInput.disabled = true;
+      answerInput.blur();
+      inputRow.style.display = "none";
+      mobileKeypad.style.display = "none";
+      gameoverActions.style.display = "flex";
+      resizeCanvas();
+      drawFrame();
+      drawGameOverScreen();
+    }
+
+    // Lock focus back to the input box if desktop player clicks canvas during active play
+    canvasContainer.addEventListener("click", () => {
+      if (gameStarted && !gameOver && !keypadVisible) {
+        answerInput.focus();
+      }
     });
 
-    answerInput.addEventListener("input", function() {
-      if (gameOver) return; 
-      const playerAnswer = parseInt(answerInput.value);
+    function checkAnswer() {
+      if (gameOver) return;
+      const raw = answerInput.value.trim();
+      if (raw === "") return;
+
+      const playerAnswer = parseInt(raw, 10);
+      if (Number.isNaN(playerAnswer)) return;
 
       for (let i = 0; i < balloons.length; i++) {
         if (balloons[i].answer === playerAnswer) {
           score += 1;
           updateScore();
-          balloons.splice(i, 1); 
-          answerInput.value = ""; 
-          break; 
+          balloons.splice(i, 1);
+          answerInput.value = "";
+          break;
         }
+      }
+    }
+
+    // Native keyboard input
+    answerInput.addEventListener("input", function() {
+      // Strip non-digits in case text input allows stray characters
+      const cleaned = answerInput.value.replace(/\D/g, "");
+      if (answerInput.value !== cleaned) {
+        answerInput.value = cleaned;
+      }
+      checkAnswer();
+    });
+
+    // Touch keypad input (pointerdown = instant response, no 300ms delay)
+    mobileKeypad.querySelectorAll(".key-btn").forEach(btn => {
+      btn.addEventListener("pointerdown", function(e) {
+        e.preventDefault();
+        if (!gameStarted || gameOver) return;
+
+        const key = this.getAttribute("data-key");
+        if (key === "backspace") {
+          answerInput.value = answerInput.value.slice(0, -1);
+        } else if (key === "clear") {
+          answerInput.value = "";
+        } else {
+          if (answerInput.value.length < 4) {
+            answerInput.value += key;
+          }
+        }
+        checkAnswer();
+      });
+    });
+
+    // Support hardware keyboards even when touch keypad mode is active
+    window.addEventListener("keydown", function(e) {
+      if (!gameStarted || gameOver) return;
+      if (document.activeElement === answerInput && !answerInput.readOnly) return;
+
+      if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        if (answerInput.value.length < 4) {
+          answerInput.value += e.key;
+          checkAnswer();
+        }
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        answerInput.value = answerInput.value.slice(0, -1);
+        checkAnswer();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        answerInput.value = "";
       }
     });
 
@@ -254,13 +680,13 @@
       let num1, num2, question, answer;
 
       if (type === "+") {
-        num1 = Math.floor(Math.random() * max) + 1; 
-        num2 = Math.floor(Math.random() * max) + 1; 
+        num1 = Math.floor(Math.random() * max) + 1;
+        num2 = Math.floor(Math.random() * max) + 1;
         question = `${num1} + ${num2}`;
         answer = num1 + num2;
       } else {
-        num1 = Math.floor(Math.random() * (max * 1.5)) + 3;  
-        num2 = Math.floor(Math.random() * num1);    
+        num1 = Math.floor(Math.random() * (max * 1.5)) + 3;
+        num2 = Math.floor(Math.random() * num1);
         question = `${num1} - ${num2}`;
         answer = num1 - num2;
       }
@@ -272,48 +698,28 @@
       const radius = 35;
       const problemData = createMathProblem();
       const config = difficultySettings[currentDifficulty];
-      
+
       let calculatedSpeed = Math.random() * (config.speedMax - config.speedMin) + config.speedMin;
 
       const balloon = {
-        x: Math.random() * (canvas.width - radius * 2) + radius,
-        y: canvas.height + radius,
+        x: Math.random() * (DESIGN_W - radius * 2) + radius,
+        y: DESIGN_H + radius,
         radius: radius,
-        speed: calculatedSpeed, 
+        speed: calculatedSpeed,
         color: colors[Math.floor(Math.random() * colors.length)],
         question: problemData.question,
         answer: problemData.answer
       };
-      
+
       balloons.push(balloon);
-      totalBalloonsSpawned++; 
+      totalBalloonsSpawned++;
     }
 
-    function loop() {
-      if (gameOver) {
-        drawGameOverScreen();
-        return; 
-      }
+    function drawFrame() {
+      ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      spawnTimer++;
-      if (spawnTimer >= spawnRate) {
-        spawnBalloon();
-        spawnTimer = 0;
-        if (spawnRate > difficultySettings[currentDifficulty].minSpawnRate) spawnRate -= 2; 
-      }
-
-      for (let i = balloons.length - 1; i >= 0; i--) {
+      for (let i = 0; i < balloons.length; i++) {
         let b = balloons[i];
-        b.y -= b.speed; 
-
-        if (b.y + b.radius < 0) {
-          score -= 1; 
-          updateScore();
-          balloons.splice(i, 1); 
-          continue;
-        }
 
         ctx.fillStyle = b.color;
         ctx.beginPath();
@@ -341,21 +747,53 @@
         ctx.shadowColor = "black";
         ctx.shadowBlur = 4;
         ctx.fillText(b.question, b.x, b.y);
-        ctx.shadowBlur = 0; 
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    function loop(timestamp) {
+      if (gameOver) {
+        drawFrame();
+        drawGameOverScreen();
+        return;
       }
 
-      requestAnimationFrame(loop);
+      if (!lastFrameTime) lastFrameTime = timestamp;
+      // Normalize to 60fps so 120Hz ProMotion iPhones run at the same speed as 60Hz screens
+      const dt = Math.min((timestamp - lastFrameTime) / (1000 / 60), 3);
+      lastFrameTime = timestamp;
+
+      spawnTimer += dt;
+      if (spawnTimer >= spawnRate) {
+        spawnBalloon();
+        spawnTimer = 0;
+        if (spawnRate > difficultySettings[currentDifficulty].minSpawnRate) spawnRate -= 2;
+      }
+
+      for (let i = balloons.length - 1; i >= 0; i--) {
+        let b = balloons[i];
+        b.y -= b.speed * dt;
+
+        if (b.y + b.radius < 0) {
+          score -= 1;
+          updateScore();
+          balloons.splice(i, 1);
+        }
+      }
+
+      drawFrame();
+      animFrameId = requestAnimationFrame(loop);
     }
 
     function drawGameOverScreen() {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.85)"; 
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
       ctx.textAlign = "center";
-      
+
       ctx.fillStyle = "#ff4757";
-      ctx.font = "bold 42px Arial";
-      ctx.fillText("TIME'S UP!", canvas.width / 2, canvas.height / 2 - 100);
-      
+      ctx.font = "bold 40px Arial";
+      ctx.fillText("TIME'S UP!", DESIGN_W / 2, DESIGN_H / 2 - 105);
+
       let accuracy = 0;
       if (totalBalloonsSpawned > 0 && score > 0) {
         accuracy = Math.round((score / totalBalloonsSpawned) * 100);
@@ -366,42 +804,40 @@
 
       if (accuracy > 90) {
         gradeText = "Excellent";
-        gradeColor = "#2ed573"; 
+        gradeColor = "#2ed573";
       } else if (accuracy >= 80) {
         gradeText = "Good";
-        gradeColor = "#1e90ff"; 
+        gradeColor = "#1e90ff";
       } else if (accuracy >= 70) {
         gradeText = "Average";
-        gradeColor = "#ffa502"; 
+        gradeColor = "#ffa502";
       } else if (accuracy >= 60) {
         gradeText = "Below Average";
-        gradeColor = "#ff6b81"; 
+        gradeColor = "#ff6b81";
       } else {
         gradeText = "You need more training";
-        gradeColor = "#ff4757"; 
+        gradeColor = "#ff4757";
       }
 
       ctx.fillStyle = "white";
       ctx.font = "18px Arial";
-      ctx.fillText(`Difficulty Preset: ${currentDifficulty.toUpperCase()}`, canvas.width / 2, canvas.height / 2 - 50);
+      ctx.fillText(`Difficulty Preset: ${currentDifficulty.toUpperCase()}`, DESIGN_W / 2, DESIGN_H / 2 - 55);
       ctx.font = "22px Arial";
-      ctx.fillText(`Balloons Spawned: ${totalBalloonsSpawned}`, canvas.width / 2, canvas.height / 2 - 15);
-      ctx.fillText(`Your Clean Score: ${score}`, canvas.width / 2, canvas.height / 2 + 15);
-      
+      ctx.fillText(`Balloons Spawned: ${totalBalloonsSpawned}`, DESIGN_W / 2, DESIGN_H / 2 - 18);
+      ctx.fillText(`Your Clean Score: ${score}`, DESIGN_W / 2, DESIGN_H / 2 + 16);
+
       ctx.font = "bold 26px Arial";
-      ctx.fillText(`Accuracy: ${accuracy}%`, canvas.width / 2, canvas.height / 2 + 60);
+      ctx.fillText(`Accuracy: ${accuracy}%`, DESIGN_W / 2, DESIGN_H / 2 + 62);
 
       ctx.fillStyle = gradeColor;
-      ctx.font = "bold 32px Arial";
-      ctx.fillText(gradeText, canvas.width / 2, canvas.height / 2 + 110);
-      
+      ctx.font = "bold 30px Arial";
+      ctx.fillText(gradeText, DESIGN_W / 2, DESIGN_H / 2 + 112);
+
       ctx.font = "16px Arial";
       ctx.fillStyle = "#bbb";
-      ctx.fillText("Refresh the page to try again", canvas.width / 2, canvas.height / 2 + 170);
-      
-      ctx.textAlign = "left"; 
-      answerInput.disabled = true;
-      answerInput.blur();
+      ctx.fillText("Tap Play Again below to retry", DESIGN_W / 2, DESIGN_H / 2 + 165);
+
+      ctx.textAlign = "left";
     }
   </script>
 </body>
