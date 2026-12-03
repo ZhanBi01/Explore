@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <!-- ✅ Viewport: covers iPhone 15 notch/Dynamic Island & prevents user scaling -->
+  <!-- Viewport: covers iPhone 15 notch/Dynamic Island & prevents user scaling -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,16 +19,13 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
-      /* Respect the iPhone 15 Dynamic Island / notch safe areas */
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
-      padding-left: env(safe-area-inset-left);
-      padding-right: env(safe-area-inset-right);
+      height: 100dvh;
       background-color: #222;
       overflow: hidden;           /* no scroll bounce */
       touch-action: none;         /* prevents browser swipe-down refresh */
       overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     body {
@@ -36,49 +33,72 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100dvh;             /* dvh = dynamic viewport height, accounts for browser chrome */
+      /* Apply safe-area insets once on body so bottom bar stays clear of Safari chrome */
+      padding:
+        max(8px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(10px, env(safe-area-inset-left));
+    }
+
+    #game-wrapper {
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    #canvas-container {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* ---- Canvas ---- */
     canvas {
       display: block;
-      /* Canvas fills available space while keeping its 9:16-ish aspect ratio */
-      max-width: 100%;
-      max-height: 100%;
       border: 3px solid #fff;
+      border-radius: 10px;
       background-color: #70c5ce;
       box-shadow: 0 0 20px rgba(0,0,0,0.5);
-      /* Scale with the wrapper */
-      width: auto;
-      height: auto;
+      touch-action: none;
     }
 
     /* ---- Instruction bar ---- */
     #instructions {
+      flex-shrink: 0;
       color: #fff;
       font-family: Arial, sans-serif;
-      font-size: clamp(13px, 4vw, 18px);  /* scales nicely from phones to tablets */
-      letter-spacing: 1px;
-      margin-top: 12px;
+      font-size: clamp(13px, 3.6vw, 17px);
+      letter-spacing: 0.5px;
       text-align: center;
-      padding: 0 16px;
-      /* Keep it inside the safe area on landscape iPhones */
-      padding-bottom: env(safe-area-inset-bottom);
+      padding: 2px 8px;
     }
   </style>
 </head>
 <body>
 
-  <canvas id="birdCanvas"></canvas>
-  <div id="instructions">👆 <strong>TAP</strong> to Fly &nbsp;|&nbsp; <strong>SPACE / ↑</strong> on keyboard</div>
+  <div id="game-wrapper">
+    <div id="canvas-container">
+      <canvas id="birdCanvas"></canvas>
+    </div>
+    <div id="instructions">👆 <strong>TAP</strong> to Fly &nbsp;|&nbsp; <strong>SPACE / ↑</strong> on keyboard</div>
+  </div>
 
   <script>
     /* ============================================================
-       CANVAS SETUP — dynamic sizing for iPhone 15 & all screens
-       iPhone 15 logical resolution: 393 × 852 pt (3× Retina)
+       CANVAS SETUP — dynamic sizing inside Safari visible viewport
     ============================================================ */
     const canvas = document.getElementById("birdCanvas");
     const ctx    = canvas.getContext("2d");
+    const canvasContainer = document.getElementById("canvas-container");
 
     // Design dimensions (the "world" coordinates the game logic uses)
     const DESIGN_W = 360;
@@ -87,33 +107,56 @@
     let scale = 1; // canvas CSS pixels → design pixels
 
     function resizeCanvas() {
-      // Available space inside safe-area padding
-      const availW = window.innerWidth;
-      const availH = window.innerHeight;
+      // Measure container after Flexbox reserves space for #instructions & safe areas
+      const availW = Math.max(0, canvasContainer.clientWidth - 6);
+      const availH = Math.max(0, canvasContainer.clientHeight - 6);
+      if (availW <= 0 || availH <= 0) return;
 
       // Fit the design rectangle inside available space
-      const scaleW = availW  / DESIGN_W;
-      const scaleH = availH  / DESIGN_H;
+      const scaleW = availW / DESIGN_W;
+      const scaleH = availH / DESIGN_H;
       scale = Math.min(scaleW, scaleH);
+
+      const cssW = Math.floor(DESIGN_W * scale);
+      const cssH = Math.floor(DESIGN_H * scale);
 
       // Physical pixel size (sharp on Retina / high-DPI screens)
       const dpr = window.devicePixelRatio || 1;
-      canvas.width  = Math.round(DESIGN_W * scale * dpr);
-      canvas.height = Math.round(DESIGN_H * scale * dpr);
+      canvas.width  = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
 
       // CSS size (logical pixels)
-      canvas.style.width  = Math.round(DESIGN_W * scale) + "px";
-      canvas.style.height = Math.round(DESIGN_H * scale) + "px";
+      canvas.style.width  = cssW + "px";
+      canvas.style.height = cssH + "px";
 
       // Keep ctx in design-pixel space for all drawing calls
-      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+      ctx.setTransform((cssW / DESIGN_W) * dpr, 0, 0, (cssH / DESIGN_H) * dpr, 0, 0);
+
+      if (!gameStarted) {
+        drawSplash();
+      } else if (gameOver) {
+        drawBackground();
+        drawPipes();
+        drawBird();
+        drawScore();
+        drawGameOverScreen();
+      }
     }
 
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
-    // On iOS, the viewport changes when the address bar hides
+    function syncViewportHeight() {
+      const visibleH = window.visualViewport
+        ? window.visualViewport.height
+        : window.innerHeight;
+      document.body.style.height = visibleH + "px";
+      resizeCanvas();
+    }
+
+    window.addEventListener("resize", syncViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewportHeight);
+    }
     window.addEventListener("orientationchange", () => {
-      setTimeout(resizeCanvas, 300);
+      setTimeout(syncViewportHeight, 250);
     });
 
     /* ============================================================
@@ -130,18 +173,22 @@
     let pipes      = [];
     const pipeWidth = 55;
     const pipeGap  = 145;        // slightly wider gap — easier on small screens
-    let frameCount = 0;
+    let spawnTimer = 0;
+    let wingPhase  = 0;
     let score      = 0;
     let gameOver   = false;
     let gameStarted = false;     // show splash until first tap
+    let animFrameId = null;
+    let lastFrameTime = 0;
 
     /* ============================================================
-       INPUT HANDLING — keyboard + mouse + touch
+       INPUT HANDLING — keyboard + mouse + touch (no double trigger)
     ============================================================ */
     function handleInput() {
       if (!gameStarted) {
         gameStarted = true;
-        loop();
+        lastFrameTime = 0;
+        animFrameId = requestAnimationFrame(loop);
         return;
       }
       if (gameOver) {
@@ -159,48 +206,54 @@
       }
     });
 
-    // Mouse click (desktop)
-    canvas.addEventListener("click", handleInput);
-
-    // Touch (mobile / iPhone) — touchstart = instant, no 300ms delay
-    canvas.addEventListener("touchstart", function(e) {
-      e.preventDefault();         // blocks scroll & double-tap zoom
-      handleInput();
-    }, { passive: false });
-
-    // Also listen on the whole body so a tap anywhere works
+    // Single touch/mouse handling across the whole screen without double-firing
+    let lastTouchTime = 0;
     document.body.addEventListener("touchstart", function(e) {
-      e.preventDefault();
+      e.preventDefault();         // blocks scroll & double-tap zoom
+      lastTouchTime = Date.now();
       handleInput();
     }, { passive: false });
+
+    document.body.addEventListener("mousedown", function() {
+      if (Date.now() - lastTouchTime < 600) return;
+      handleInput();
+    });
 
     /* ============================================================
        GAME LOGIC
     ============================================================ */
     function resetGame() {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
       birdY      = 220;
       velocity   = 0;
       pipes      = [];
-      frameCount = 0;
+      spawnTimer = 0;
+      wingPhase  = 0;
       score      = 0;
       gameOver   = false;
       gameStarted = true;
-      loop();
+      lastFrameTime = 0;
+      animFrameId = requestAnimationFrame(loop);
     }
 
-    function update() {
-      frameCount++;
+    function update(dt) {
+      spawnTimer += dt;
+      wingPhase  += 0.6 * dt;
 
-      velocity += gravity;
-      birdY    += velocity;
+      velocity += gravity * dt;
+      birdY    += velocity * dt;
 
       // Floor & ceiling
       if (birdY + birdRadius >= DESIGN_H || birdY - birdRadius <= 0) {
         gameOver = true;
       }
 
-      // Spawn pipes every 100 frames
-      if (frameCount % 100 === 0) {
+      // Spawn pipes every 100 normalized frames
+      if (spawnTimer >= 100) {
+        spawnTimer -= 100;
         const minH    = 40;
         const maxH    = DESIGN_H - pipeGap - minH;
         const topH    = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
@@ -209,7 +262,7 @@
 
       // Move & check pipes
       for (let i = pipes.length - 1; i >= 0; i--) {
-        pipes[i].x -= 2.5;
+        pipes[i].x -= 2.5 * dt;
 
         // Collision
         if (
@@ -283,7 +336,7 @@
       ctx.fill();
 
       // Wing
-      wingAngle = Math.sin(frameCount * 0.6) * 1.5;
+      wingAngle = Math.sin(wingPhase) * 1.5;
       ctx.save();
       ctx.translate(3, -2);
       ctx.rotate(wingAngle);
@@ -381,27 +434,32 @@
     /* ============================================================
        MAIN LOOP
     ============================================================ */
-    function loop() {
+    function loop(timestamp) {
+      if (!lastFrameTime) lastFrameTime = timestamp;
+      const dt = Math.min((timestamp - lastFrameTime) / (1000 / 60), 3);
+      lastFrameTime = timestamp;
+
       if (gameOver) {
         drawBackground();
         drawPipes();
         drawBird();
         drawScore();
         drawGameOverScreen();
+        animFrameId = null;
         return;
       }
 
-      update();
+      update(dt);
       drawBackground();
       drawPipes();
       drawBird();
       drawScore();
 
-      requestAnimationFrame(loop);
+      animFrameId = requestAnimationFrame(loop);
     }
 
-    // Show splash on load — don't start the game loop yet
-    drawSplash();
+    // Size canvas to fit inside visible viewport and show splash screen
+    syncViewportHeight();
   </script>
 </body>
 </html>

@@ -73,15 +73,13 @@
     .grid {
       display: grid;
       grid-template-columns: 1fr;
+      grid-auto-rows: 1fr;
       gap: 14px;
     }
 
     @media (min-width: 620px) {
       .grid {
         grid-template-columns: repeat(2, 1fr);
-      }
-      .app-card.featured {
-        grid-column: 1 / -1;
       }
     }
 
@@ -108,11 +106,6 @@
       transform: scale(0.98);
     }
 
-    .app-card.featured {
-      border-color: rgba(48, 209, 88, 0.3);
-      background: linear-gradient(135deg, rgba(48, 209, 88, 0.1), rgba(20, 24, 32, 0.96) 55%);
-    }
-
     .icon-box {
       width: 58px;
       height: 58px;
@@ -127,11 +120,9 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .icon-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    .icon-box.green {
+      background: rgba(48, 209, 88, 0.16);
+      color: var(--green);
     }
 
     .icon-box.blue {
@@ -201,9 +192,13 @@
     </header>
 
     <section class="grid" aria-label="Available apps">
-      <a class="app-card featured" href="Workout-Timer.html">
-        <div class="icon-box">
-          <img src="images/apple-touch-icon.png" alt="Workout Timer icon">
+      <a class="app-card" href="Workout-Timer.html">
+        <div class="icon-box green" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="10" x2="14" y1="2" y2="2"></line>
+            <line x1="12" x2="15" y1="14" y2="11"></line>
+            <circle cx="12" cy="14" r="8"></circle>
+          </svg>
         </div>
         <div class="card-body">
           <div class="card-title-row">
