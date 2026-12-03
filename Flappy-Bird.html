@@ -22,7 +22,7 @@
       height: 100dvh;
       background-color: #222;
       overflow: hidden;           /* no scroll bounce */
-      touch-action: none;         /* prevents browser swipe-down refresh */
+      touch-action: manipulation; /* blocks double-tap zoom while allowing Safari back-swipe */
       overscroll-behavior: none;
       -webkit-user-select: none;
       user-select: none;
@@ -68,7 +68,7 @@
       border-radius: 10px;
       background-color: #70c5ce;
       box-shadow: 0 0 20px rgba(0,0,0,0.5);
-      touch-action: none;
+      touch-action: manipulation;
     }
 
     /* ---- Instruction bar ---- */
@@ -206,10 +206,13 @@
       }
     });
 
-    // Single touch/mouse handling across the whole screen without double-firing
+    // Single touch/mouse handling across the whole screen without blocking Safari edge-swipe back
     let lastTouchTime = 0;
     document.body.addEventListener("touchstart", function(e) {
-      e.preventDefault();         // blocks scroll & double-tap zoom
+      const touch = e.touches && e.touches[0];
+      if (!touch || touch.clientX > 40) {
+        e.preventDefault();       // blocks double-tap zoom on play taps while preserving left-edge back swipe
+      }
       lastTouchTime = Date.now();
       handleInput();
     }, { passive: false });
