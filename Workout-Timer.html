@@ -574,7 +574,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      max-height: 84%;
+      max-height: 100%;
       background: #14171d;
       border-top-left-radius: 28px;
       border-top-right-radius: 28px;
@@ -634,6 +634,10 @@
       flex-direction: column;
       gap: 10px;
       padding-bottom: 6px;
+    }
+
+    .sheet-body > * {
+      flex-shrink: 0;
     }
 
     /* Stepper Rows */
@@ -750,8 +754,8 @@
 
     .save-preset-btn {
       width: 100%;
-      height: 46px;
-      border-radius: 14px;
+      padding: 14px 18px;
+      border-radius: 999px;
       border: none;
       background: var(--phase-work);
       color: #000;
@@ -764,8 +768,8 @@
 
     .delete-workout-btn {
       width: 100%;
-      height: 44px;
-      border-radius: 14px;
+      padding: 14px 18px;
+      border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-elevated);
       color: var(--danger);
