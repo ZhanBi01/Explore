@@ -2,257 +2,216 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
   <title>Optical Illusion</title>
   <style>
     :root {
-      --paper: #f8f7f3;
-      --paper-soft: #ffffff;
-      --ink: #242321;
-      --ink-muted: #5f5d57;
-      --line: #dedbd1;
-      --accent: #b7c9be;
-      --accent-dark: #587064;
+      --bg: #000000;
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-hover: rgba(255, 255, 255, 0.12);
+      --text: #ededf0;
+      --text-muted: rgba(237, 237, 240, 0.64);
+      --border: rgba(255, 255, 255, 0.14);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
     body {
-      margin: 0;
-      min-height: 100vh;
-      background:
-        radial-gradient(circle at 20% 10%, rgba(183, 201, 190, 0.22), transparent 28rem),
-        linear-gradient(180deg, var(--paper-soft), var(--paper));
-      color: var(--ink);
-      font-family: Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(20px + env(safe-area-inset-top, 0px))
+        calc(20px + env(safe-area-inset-right, 0px))
+        calc(24px + env(safe-area-inset-bottom, 0px))
+        calc(20px + env(safe-area-inset-left, 0px));
     }
 
     main {
-      width: min(1080px, calc(100% - 40px));
-      margin: 0 auto;
-      padding: 48px 0;
+      width: min(720px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 20px;
     }
 
     header {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      padding-bottom: 42px;
-      border-bottom: 1px solid var(--line);
+      gap: 10px;
     }
 
-    .brand {
-      font-size: clamp(2.3rem, 7vw, 5.8rem);
-      font-weight: 400;
-      line-height: 0.95;
+    h1 {
       margin: 0;
+      font-size: clamp(2rem, 6vw, 3.4rem);
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      color: var(--text);
     }
 
-    .tagline {
-      max-width: 280px;
+    .description {
       margin: 0;
-      color: var(--ink-muted);
-      font-size: 1rem;
-      line-height: 1.7;
+      max-width: 400px;
+      color: var(--text-muted);
+      font-size: clamp(0.95rem, 2.5vw, 1.06rem);
+      line-height: 1.55;
     }
 
-    .hero {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(320px, 1.05fr);
-      gap: 44px;
-      align-items: center;
-      padding: 56px 0 42px;
-    }
-
-    .story h2,
-    .illusion-panel h2 {
-      margin: 0 0 16px;
-      font-size: clamp(1.45rem, 3vw, 2.25rem);
-      font-weight: 400;
-    }
-
-    .story p {
-      margin: 0;
-      color: var(--ink-muted);
-      font-size: clamp(1.05rem, 2vw, 1.25rem);
-      line-height: 1.85;
-    }
-
-    .illusion-panel {
-      padding: 10px 0 0;
-    }
-
-    .illusion-window {
-      position: relative;
+    .vortex-stage {
+      width: min(88vw, 58dvh, 520px);
       aspect-ratio: 1 / 1;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      overflow: hidden;
-      background: #fbfaf6;
-      box-shadow: 0 24px 60px rgba(40, 38, 33, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
     }
 
-    .illusion-window.is-paused::before,
-    .illusion-window.is-paused::after {
-      animation-play-state: paused;
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
     }
 
-    .illusion-window::before,
-    .illusion-window::after {
-      content: "";
-      position: absolute;
-      inset: -18%;
-      background:
-        repeating-conic-gradient(from 0deg, rgba(36, 35, 33, 0.72) 0deg 8deg, transparent 8deg 16deg),
-        radial-gradient(circle, transparent 0 18%, rgba(183, 201, 190, 0.62) 18% 20%, transparent 20% 100%);
-      border-radius: 50%;
-      transform-origin: center;
-      animation: turn 18s linear infinite;
-      opacity: 0.92;
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      width: min(460px, 100%);
     }
 
-    .illusion-window::after {
-      inset: 8%;
-      background:
-        repeating-conic-gradient(from 8deg, transparent 0deg 10deg, rgba(88, 112, 100, 0.42) 10deg 20deg),
-        radial-gradient(circle, #fbfaf6 0 12%, transparent 12% 100%);
-      animation: turnReverse 13s linear infinite;
-      opacity: 0.78;
-    }
-
-    .focus-dot {
-      position: absolute;
-      z-index: 2;
-      width: 16px;
-      height: 16px;
-      left: 50%;
-      top: 50%;
-      border-radius: 50%;
-      background: var(--ink);
-      transform: translate(-50%, -50%);
-      box-shadow: 0 0 0 9px rgba(248, 247, 243, 0.86);
-    }
-
-    .play-button {
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
       display: inline-flex;
       align-items: center;
-      gap: 12px;
-      margin-top: 28px;
-      padding: 13px 20px;
-      border: 1px solid rgba(36, 35, 33, 0.24);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.7);
-      color: var(--ink);
-      font: 600 0.95rem/1 Helvetica, Arial, sans-serif;
+      justify-content: center;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
       cursor: pointer;
-      box-shadow: 0 12px 28px rgba(36, 35, 33, 0.1);
-      transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      touch-action: manipulation;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
     }
 
-    .play-button:hover,
-    .play-button:focus-visible {
-      background: rgba(255, 255, 255, 0.92);
-      box-shadow: 0 16px 34px rgba(36, 35, 33, 0.14);
-      transform: translateY(-1px);
-    }
-
-    .play-button::before,
-    .play-button::after {
-      content: "";
+    .icon-btn svg {
+      width: 19px;
+      height: 19px;
       display: block;
-      flex: 0 0 auto;
-      transition: all 0.18s ease;
     }
 
-    .play-button::before {
-      width: 0;
-      height: 0;
-      border-top: 8px solid transparent;
-      border-bottom: 8px solid transparent;
-      border-left: 13px solid currentColor;
+    .icon-btn:hover,
+    .icon-btn:focus-visible {
+      background: var(--surface-hover);
+      border-color: rgba(255, 255, 255, 0.28);
+      outline: none;
     }
 
-    .play-button::after {
-      display: none;
-      opacity: 0;
+    .icon-btn:active {
+      transform: scale(0.95);
     }
 
-    .play-button.is-playing::before,
-    .play-button.is-playing::after {
-      width: 5px;
-      height: 17px;
-      border: 0;
-      background: currentColor;
-      opacity: 1;
+    .icon-btn.is-active {
+      border-color: rgba(237, 237, 240, 0.36);
+      background: rgba(255, 255, 255, 0.14);
     }
 
-    .play-button.is-playing::before {
-      box-shadow: 9px 0 0 currentColor;
+    .speed-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      flex: 1 1 210px;
+      max-width: 280px;
     }
 
-    .play-button.is-playing::after {
-      display: none;
+    .speed-label {
+      flex-shrink: 0;
+      color: var(--text-muted);
     }
 
-    .caption {
-      margin: 14px 0 0;
-      color: var(--ink-muted);
-      font-size: 0.95rem;
-      line-height: 1.6;
+    .speed-value {
+      flex-shrink: 0;
+      min-width: 34px;
+      text-align: right;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.84rem;
     }
 
-    footer {
-      display: flex;
-      justify-content: space-between;
-      gap: 20px;
-      padding-top: 28px;
-      border-top: 1px solid var(--line);
-      color: var(--ink-muted);
-      font-size: 0.95rem;
+    #speedSlider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      outline: none;
+      cursor: pointer;
+      touch-action: pan-x;
     }
 
-    @keyframes turn {
-      to {
-        transform: rotate(360deg) scale(1.02);
-      }
+    #speedSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 2px solid #000;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.12s ease;
     }
 
-    @keyframes turnReverse {
-      to {
-        transform: rotate(-360deg) scale(0.96);
-      }
+    #speedSlider::-webkit-slider-thumb:active {
+      transform: scale(1.12);
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .illusion-window::before,
-      .illusion-window::after {
-        animation: none;
-      }
+    #speedSlider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 2px solid #000;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+      cursor: pointer;
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 480px) {
       main {
-        width: min(100% - 28px, 1080px);
-        padding: 30px 0;
+        gap: 16px;
       }
-
-      header,
-      footer {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-
-      .hero {
-        grid-template-columns: 1fr;
-        gap: 30px;
-        padding: 36px 0 30px;
-      }
-
-      .tagline {
-        max-width: 100%;
+      .vortex-stage {
+        width: min(92vw, 56dvh, 420px);
       }
     }
   </style>
@@ -260,45 +219,192 @@
 <body>
   <main>
     <header>
-      <h1 class="brand">Optical Illusion</h1>
-      <p class="tagline">A quiet home for patterns that make the eye pause and the mind look twice.</p>
+      <h1>Optical Illusion</h1>
+      <p class="description">
+        Focus on the dark center as the spiral spins, the dots appear to drift inward and vanish into the void.
+      </p>
     </header>
 
-    <section class="hero" aria-label="Optical illusion home page">
-      <div class="story">
-        <h2>The Breathing Rings</h2>
-        <p>
-          Lena watched two quiet rings turn against each other on a pale wall. The center dot never moved, yet it seemed to inhale and drift, as if the pattern had learned to breathe. She blinked, smiled, and realized the motion was not only on the screen; part of it was being painted by her own eyes.
-        </p>
-        <button class="play-button" type="button" aria-label="Play moving illusion and music" aria-pressed="false">Play illusion</button>
-      </div>
+    <div class="vortex-stage">
+      <canvas id="spiralCanvas" aria-label="Spinning spiral dot vortex optical illusion"></canvas>
+    </div>
 
-      <div class="illusion-panel">
-        <h2>Moving Illusion</h2>
-        <div class="illusion-window is-paused" aria-label="Animated spinning optical illusion demonstration">
-          <span class="focus-dot" aria-hidden="true"></span>
-        </div>
-        <p class="caption">Press play to start the rings and the soft music together. Press again to pause the motion and sound.</p>
-      </div>
-    </section>
-
-    <footer>
-      <span>Soft light, soft black, sharp perception.</span>
-      <span>Home</span>
-    </footer>
+    <div class="controls">
+      <button class="icon-btn is-active" id="motionBtn" type="button" aria-label="Pause motion" title="Pause motion" aria-pressed="true"></button>
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="Turn sound on" title="Turn sound on" aria-pressed="false"></button>
+      <label class="speed-control" for="speedSlider">
+        <span class="speed-label">Speed</span>
+        <input id="speedSlider" type="range" min="0.2" max="3" step="0.1" value="1" aria-label="Spinning speed">
+        <span class="speed-value" id="speedValue">1.0×</span>
+      </label>
+    </div>
   </main>
-  <script>
-    const illusionWindow = document.querySelector(".illusion-window");
-    const playButton = document.querySelector(".play-button");
 
+  <script>
+    const canvas = document.getElementById("spiralCanvas");
+    const ctx = canvas.getContext("2d");
+    const stage = document.querySelector(".vortex-stage");
+    const motionBtn = document.getElementById("motionBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const speedSlider = document.getElementById("speedSlider");
+    const speedValue = document.getElementById("speedValue");
+
+    // Spiral configuration (slower calm default)
+    const ARMS = 34;
+    const DOTS_PER_ARM = 26;
+    const TWIST = 2.6;                // radians of spiral curl from rim to black hole
+    const BASE_SPIN_SPEED = 0.004;    // radians per 60fps frame at 1.0x
+    const BASE_FLOW_SPEED = 0.012;    // inward dot travel speed along each arm at 1.0x
+
+    const PLAY_ICON = `
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+      </svg>`;
+    const PAUSE_ICON = `
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+      </svg>`;
+    const SPEAKER_ON_ICON = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>`;
+    const SPEAKER_OFF_ICON = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="22" y1="9" x2="16" y2="15"></line>
+        <line x1="16" y1="9" x2="22" y2="15"></line>
+      </svg>`;
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let isPlaying = !prefersReducedMotion;
+    let speedMultiplier = parseFloat(speedSlider.value);
+    let spinAngle = 0;
+    let flowOffset = 0;
+    let lastTime = 0;
+    let size = 400;
+
+    function updateMotionButton() {
+      motionBtn.classList.toggle("is-active", isPlaying);
+      motionBtn.setAttribute("aria-pressed", String(isPlaying));
+      const label = isPlaying ? "Pause motion" : "Play motion";
+      motionBtn.setAttribute("aria-label", label);
+      motionBtn.setAttribute("title", label);
+      motionBtn.innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
+    }
+
+    function updateSoundButton() {
+      soundBtn.classList.toggle("is-active", isSoundOn);
+      soundBtn.setAttribute("aria-pressed", String(isSoundOn));
+      const label = isSoundOn ? "Turn sound off" : "Turn sound on";
+      soundBtn.setAttribute("aria-label", label);
+      soundBtn.setAttribute("title", label);
+      soundBtn.innerHTML = isSoundOn ? SPEAKER_ON_ICON : SPEAKER_OFF_ICON;
+    }
+
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      size = Math.max(180, Math.floor(Math.min(rect.width, rect.height)));
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      drawSpiral();
+    }
+
+    function drawSpiral() {
+      const cx = size / 2;
+      const cy = size / 2;
+      const maxR = size * 0.46;
+      const holeRadius = maxR * 0.06; // compact central black hole
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, size, size);
+
+      for (let arm = 0; arm < ARMS; arm++) {
+        const armBase = (arm / ARMS) * Math.PI * 2;
+
+        for (let k = 0; k < DOTS_PER_ARM; k++) {
+          // Shift dots inward along the spiral arm; wrap invisibly at the outer edge
+          let raw = k - flowOffset;
+          if (raw < 0) raw += DOTS_PER_ARM;
+          const u = raw / DOTS_PER_ARM; // 0 = black hole edge, 1 = outer edge
+
+          // Accelerate inward as dots are pulled toward the dark center
+          const r = holeRadius + (maxR - holeRadius) * Math.pow(u, 1.45);
+          const theta = armBase + TWIST * Math.pow(1 - u, 1.2) + spinAngle;
+
+          // Continuous funnel taper: peaks around u=0.60, then shrinks smoothly over ~15 rings to 0
+          const sizeCurve = (Math.pow(u, 1.35) * Math.pow(1 - u, 0.9)) / 0.22;
+          const dotRadius = maxR * 0.025 * sizeCurve;
+
+          if (dotRadius <= 0.2) continue;
+
+          // Gradual inward fade over the inner 45% so dots dissolve into the dark center
+          const innerFade = Math.pow(Math.min(1, u / 0.65), 0.75);
+          const outerFade = Math.min(1, (1 - u) * 6);
+          const alpha = Math.max(0, Math.min(1, innerFade * outerFade)) * 0.94;
+
+          const x = cx + Math.cos(theta) * r;
+          const y = cy + Math.sin(theta) * r;
+
+          ctx.fillStyle = `rgba(240, 240, 244, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Soft black event-horizon vignette so inward pinpoints vanish seamlessly into the tiny void
+      const voidGrad = ctx.createRadialGradient(cx, cy, holeRadius * 0.6, cx, cy, holeRadius * 1.9);
+      voidGrad.addColorStop(0, "rgba(0, 0, 0, 1)");
+      voidGrad.addColorStop(0.55, "rgba(0, 0, 0, 0.85)");
+      voidGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = voidGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, holeRadius * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function animate(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min((timestamp - lastTime) / (1000 / 60), 3);
+      lastTime = timestamp;
+
+      if (isPlaying) {
+        spinAngle = (spinAngle + BASE_SPIN_SPEED * speedMultiplier * dt) % (Math.PI * 2);
+        flowOffset = (flowOffset + BASE_FLOW_SPEED * speedMultiplier * dt) % 1;
+        drawSpiral();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    speedSlider.addEventListener("input", () => {
+      speedMultiplier = parseFloat(speedSlider.value);
+      speedValue.textContent = speedMultiplier.toFixed(1) + "×";
+    });
+
+    motionBtn.addEventListener("click", () => {
+      isPlaying = !isPlaying;
+      lastTime = 0;
+      updateMotionButton();
+    });
+
+    // Ambient Web Audio synth (starts only on user tap)
     let audioContext;
     let masterGain;
     let filter;
     let delay;
     let feedback;
     let musicVoices = [];
-    let chordTimer;
+    let chordTimer = null;
     let chordIndex = 0;
+    let isSoundOn = false;
 
     const chords = [
       [196, 246.94, 293.66, 369.99],
@@ -317,7 +423,7 @@
       masterGain.gain.value = 0;
       filter.type = "lowpass";
       filter.frequency.value = 900;
-      filter.Q.value = 0.7;
+      filter.Q.value = 0.8;
       delay.delayTime.value = 0.42;
       feedback.gain.value = 0.28;
 
@@ -354,10 +460,7 @@
     }
 
     function changeChord() {
-      if (!audioContext) {
-        return;
-      }
-
+      if (!audioContext) return;
       chordIndex = (chordIndex + 1) % chords.length;
       const nextChord = chords[chordIndex];
       const now = audioContext.currentTime;
@@ -372,46 +475,42 @@
     }
 
     async function playMusic() {
-      if (!audioContext) {
-        createMusic();
-      }
-
+      if (!audioContext) createMusic();
       if (audioContext.state === "suspended") {
         await audioContext.resume();
       }
-
       masterGain.gain.cancelScheduledValues(audioContext.currentTime);
       masterGain.gain.setTargetAtTime(0.22, audioContext.currentTime, 0.18);
-
       if (!chordTimer) {
         chordTimer = setInterval(changeChord, 5600);
       }
     }
 
     function pauseMusic() {
-      if (!audioContext) {
-        return;
-      }
-
+      if (!audioContext) return;
       masterGain.gain.cancelScheduledValues(audioContext.currentTime);
       masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.18);
       clearInterval(chordTimer);
       chordTimer = null;
     }
 
-    playButton.addEventListener("click", async () => {
-      const isPlaying = playButton.classList.toggle("is-playing");
-      illusionWindow.classList.toggle("is-paused", !isPlaying);
-      playButton.setAttribute("aria-pressed", String(isPlaying));
-      playButton.setAttribute("aria-label", isPlaying ? "Pause moving illusion and music" : "Play moving illusion and music");
-      playButton.textContent = isPlaying ? "Pause illusion" : "Play illusion";
+    soundBtn.addEventListener("click", async () => {
+      isSoundOn = !isSoundOn;
+      updateSoundButton();
 
-      if (isPlaying) {
+      if (isSoundOn) {
         await playMusic();
       } else {
         pauseMusic();
       }
     });
+
+    window.addEventListener("resize", resizeCanvas);
+    speedValue.textContent = speedMultiplier.toFixed(1) + "×";
+    updateMotionButton();
+    updateSoundButton();
+    resizeCanvas();
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
