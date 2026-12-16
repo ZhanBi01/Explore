@@ -81,6 +81,15 @@
       text-align: center;
       padding: 2px 8px;
     }
+
+    #instructions kbd {
+      padding: 2px 7px;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.12);
+      font-family: inherit;
+    }
   </style>
 </head>
 <body>
@@ -89,7 +98,7 @@
     <div id="canvas-container">
       <canvas id="birdCanvas"></canvas>
     </div>
-    <div id="instructions">👆 <strong>TAP</strong> to Fly &nbsp;|&nbsp; <strong>SPACE / ↑</strong> on keyboard</div>
+    <div id="instructions">Tap / <kbd>SPACE</kbd> / <kbd>↑</kbd></div>
   </div>
 
   <script>
@@ -134,13 +143,32 @@
 
       if (!gameStarted) {
         drawSplash();
-      } else if (gameOver) {
+      } else if (gameOver || levelComplete || gameWon || lifeLost) {
         drawBackground();
         drawPipes();
         drawBird();
         drawScore();
-        drawGameOverScreen();
+        drawEndScreen();
       }
+    }
+
+    function loseLife() {
+      if (gameOver || lifeLost || levelComplete || gameWon) return;
+      lives--;
+      shakeTime = 18;
+      playTone(150, 0.22, 0.06);
+      if (lives <= 0) {
+        triggerGameOver();
+      } else {
+        lifeLost = true;
+      }
+    }
+
+    function triggerGameOver() {
+      if (gameOver) return;
+      gameOver = true;
+      bestScore = Math.max(bestScore, score);
+      localStorage.setItem("flippy-bird-best", String(bestScore));
     }
 
     function syncViewportHeight() {
@@ -172,14 +200,71 @@
 
     let pipes      = [];
     const pipeWidth = 55;
-    const pipeGap  = 145;        // slightly wider gap — easier on small screens
+    const PIPES_PER_LEVEL = 5;
+    const TOTAL_LEVELS = 5;
+    const LEVEL_THEMES = [
+      { name: "Meadow", sky: ["#48bfe3", "#a8e9f4", "#dff7f4"], clouds: "rgba(255,255,255,0.72)", hills: "#78c99a", ground: "#9bd18b", grass: "#58a85d", edge: "#367d43", pipe: ["#159447", "#55d98b", "#35c56f", "#16884a", "#27ae60", "#16733d"] },
+      { name: "Sunset", sky: ["#e87965", "#ffb56b", "#ffe4a3"], clouds: "rgba(255,244,218,0.72)", hills: "#bd7180", ground: "#edbd78", grass: "#db9064", edge: "#a65b57", pipe: ["#a84f53", "#ef9b65", "#d87357", "#843d53", "#ba5a50", "#743b48"] },
+      { name: "Twilight", sky: ["#18264f", "#425d8c", "#8ba6c2"], clouds: "rgba(205,223,246,0.48)", hills: "#35466d", ground: "#b99b77", grass: "#dfbd83", edge: "#8c704e", pipe: ["#5144a0", "#a18aff", "#7863d0", "#443985", "#6652b7", "#342c6d"], stars: true },
+      { name: "Crosswinds", sky: ["#495769", "#7d929a", "#c5d5cb"], clouds: "rgba(236,245,242,0.58)", hills: "#496d70", ground: "#bdac83", grass: "#809b70", edge: "#586e54", pipe: ["#377c71", "#79c6a5", "#55a98d", "#28665f", "#3c8a77", "#24564f"], wind: "#e8fbff" },
+      { name: "Aurora", sky: ["#102b53", "#236a83", "#66b6a1"], clouds: "rgba(190,255,232,0.45)", hills: "#28556c", ground: "#d19a68", grass: "#edc16e", edge: "#a7684f", pipe: ["#236e8d", "#7be0d0", "#43b8aa", "#1d546f", "#328a86", "#17465e"], stars: true, wind: "#baffec" }
+    ];
+    const LEVEL_RULES = ["steady pipes", "slightly tighter gaps", "occasional bumpers", "bumpers + light wind", "moving bumpers + gentle drift"];
+    const MAX_LIVES = 3;
+    let lives = MAX_LIVES;
+    let level = 1;
+    let levelComplete = false;
+    let gameWon = false;
+    let lifeLost = false;
+    let endlessMode = false;
     let spawnTimer = 0;
+    let pipeSerial = 0;
     let wingPhase  = 0;
     let score      = 0;
     let gameOver   = false;
     let gameStarted = false;     // show splash until first tap
     let animFrameId = null;
     let lastFrameTime = 0;
+    let worldOffset = 0;
+    let shakeTime = 0;
+    let bestScore = Number(localStorage.getItem("flippy-bird-best") || 0);
+    let particles = [];
+    let audioContext = null;
+
+    function playTone(frequency, duration, volume = 0.035) {
+      try {
+        audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(volume, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function spawnFlapParticles() {
+      for (let i = 0; i < 5; i++) {
+        particles.push({
+          x: birdX - 8,
+          y: birdY + 5,
+          vx: -1.3 - Math.random() * 1.2,
+          vy: (Math.random() - 0.5) * 2,
+          life: 24,
+          size: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    function currentWindForce() {
+      if (level < 4) return 0;
+      const strength = level === 4 ? 0.03 : 0.045;
+      return Math.sin(worldOffset * 0.035) * strength;
+    }
 
     /* ============================================================
        INPUT HANDLING — keyboard + mouse + touch (no double trigger)
@@ -188,13 +273,38 @@
       if (!gameStarted) {
         gameStarted = true;
         lastFrameTime = 0;
+        velocity = jump;
+        spawnFlapParticles();
+        playTone(520, 0.08);
         animFrameId = requestAnimationFrame(loop);
         return;
       }
       if (gameOver) {
         resetGame();
+      } else if (levelComplete) {
+        level++;
+        levelComplete = false;
+        startNextStage();
+      } else if (gameWon) {
+        gameWon = false;
+        endlessMode = true;
+        startNextStage();
+      } else if (lifeLost) {
+        lifeLost = false;
+        shakeTime = 0;
+        pipes = [];
+        spawnTimer = 0;
+        birdY = DESIGN_H * 0.42;
+        velocity = jump;
+        particles = [];
+        lastFrameTime = 0;
+        playTone(520, 0.08);
+        spawnFlapParticles();
+        animFrameId = requestAnimationFrame(loop);
       } else {
         velocity = jump;
+        spawnFlapParticles();
+        playTone(520, 0.08);
       }
     }
 
@@ -234,38 +344,96 @@
       velocity   = 0;
       pipes      = [];
       spawnTimer = 0;
+      pipeSerial = 0;
       wingPhase  = 0;
       score      = 0;
+      lives = MAX_LIVES;
+      level = 1;
       gameOver   = false;
+      levelComplete = false;
+      gameWon = false;
+      lifeLost = false;
+      endlessMode = false;
       gameStarted = true;
       lastFrameTime = 0;
+      particles = [];
+      velocity = jump;
+      spawnFlapParticles();
+      playTone(520, 0.08);
+      animFrameId = requestAnimationFrame(loop);
+    }
+
+    function startNextStage() {
+      pipes = [];
+      spawnTimer = 0;
+      pipeSerial = 0;
+      birdY = DESIGN_H * 0.42;
+      velocity = jump;
+      particles = [];
+      lastFrameTime = 0;
+      playTone(660, 0.1);
+      spawnFlapParticles();
       animFrameId = requestAnimationFrame(loop);
     }
 
     function update(dt) {
       spawnTimer += dt;
       wingPhase  += 0.6 * dt;
+      worldOffset += (2.0 + Math.min(score * 0.035, 1.2)) * dt;
 
-      velocity += gravity * dt;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].x += particles[i].vx * dt;
+        particles[i].y += particles[i].vy * dt;
+        particles[i].life -= dt;
+        if (particles[i].life <= 0) particles.splice(i, 1);
+      }
+
+      velocity += (gravity + currentWindForce()) * dt;
       birdY    += velocity * dt;
 
       // Floor & ceiling
       if (birdY + birdRadius >= DESIGN_H || birdY - birdRadius <= 0) {
-        gameOver = true;
+        loseLife();
+        return;
       }
 
       // Spawn pipes every 100 normalized frames
       if (spawnTimer >= 100) {
         spawnTimer -= 100;
-        const minH    = 40;
-        const maxH    = DESIGN_H - pipeGap - minH;
-        const topH    = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
-        pipes.push({ x: DESIGN_W, top: topH, bottom: DESIGN_H - topH - pipeGap, passed: false });
+        const pipeGap = Math.max(121, 145 - (level - 1) * 6);
+        const amplitude = level >= 5 ? 6 : 0;
+        const minH = 40 + amplitude;
+        const maxH = DESIGN_H - pipeGap - minH - amplitude;
+        const topH = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
+        const sequence = pipeSerial++;
+        const hasHazard = level >= 4 || (level === 3 && sequence % 2 === 1);
+        pipes.push({
+          x: DESIGN_W,
+          top: topH,
+          bottom: DESIGN_H - topH - pipeGap,
+          baseTop: topH,
+          gap: pipeGap,
+          amplitude,
+          phase: Math.random() * Math.PI * 2,
+          hazards: hasHazard ? [{
+            offsetX: pipeWidth / 2,
+            offsetY: pipeGap * (level === 3 ? 0.5 : sequence % 2 === 0 ? 0.38 : 0.62),
+            radius: 8,
+            amplitude: level >= 5 ? 6 : 0,
+            phase: Math.random() * Math.PI * 2
+          }] : [],
+          passed: false
+        });
       }
 
       // Move & check pipes
       for (let i = pipes.length - 1; i >= 0; i--) {
-        pipes[i].x -= 2.5 * dt;
+        if (pipes[i].amplitude) {
+          pipes[i].top = pipes[i].baseTop +
+            Math.sin(worldOffset * 0.018 + pipes[i].phase) * pipes[i].amplitude;
+          pipes[i].bottom = DESIGN_H - pipes[i].top - pipes[i].gap;
+        }
+        pipes[i].x -= (2.5 + Math.min(score * 0.025, 0.8)) * dt;
 
         // Collision
         if (
@@ -274,7 +442,19 @@
         ) {
           if (birdY - birdRadius < pipes[i].top ||
               birdY + birdRadius > DESIGN_H - pipes[i].bottom) {
-            gameOver = true;
+            loseLife();
+            return;
+          }
+        }
+
+        for (const hazard of pipes[i].hazards) {
+          const hazardX = pipes[i].x + hazard.offsetX;
+          const hazardY = getHazardY(pipes[i], hazard);
+          const dx = birdX - hazardX;
+          const dy = birdY - hazardY;
+          if (dx * dx + dy * dy < (birdRadius + hazard.radius) ** 2) {
+            loseLife();
+            return;
           }
         }
 
@@ -282,6 +462,17 @@
         if (!pipes[i].passed && pipes[i].x + pipeWidth < birdX) {
           score++;
           pipes[i].passed = true;
+          bestScore = Math.max(bestScore, score);
+          localStorage.setItem("flippy-bird-best", String(bestScore));
+          playTone(760, 0.12, 0.045);
+          if (!endlessMode && score % PIPES_PER_LEVEL === 0) {
+            if (level === TOTAL_LEVELS) {
+              gameWon = true;
+            } else {
+              levelComplete = true;
+            }
+            return;
+          }
         }
 
         // Remove off-screen
@@ -291,22 +482,72 @@
       }
     }
 
+    function getHazardY(pipe, hazard) {
+      return pipe.top + hazard.offsetY +
+        Math.sin(worldOffset * 0.018 + hazard.phase) * hazard.amplitude;
+    }
+
     /* ============================================================
        DRAWING
     ============================================================ */
     function drawPipes() {
+      const [edgeColor, highlightColor, bodyColor, shadeColor, capColor, outlineColor] =
+        LEVEL_THEMES[Math.min(level - 1, TOTAL_LEVELS - 1)].pipe;
       pipes.forEach(pipe => {
-        // Green body
-        ctx.fillStyle = "#2ecc71";
+        const bodyGradient = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipeWidth, 0);
+        bodyGradient.addColorStop(0, edgeColor);
+        bodyGradient.addColorStop(0.18, highlightColor);
+        bodyGradient.addColorStop(0.55, bodyColor);
+        bodyGradient.addColorStop(1, shadeColor);
+
+        ctx.fillStyle = bodyGradient;
         ctx.fillRect(pipe.x, 0, pipeWidth, pipe.top);
         ctx.fillRect(pipe.x, DESIGN_H - pipe.bottom, pipeWidth, pipe.bottom);
 
-        // Darker rim cap
-        const capH = 14, capExtra = 6;
-        ctx.fillStyle = "#27ae60";
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(pipe.x + 8, 0, 5, pipe.top);
+        ctx.fillRect(pipe.x + 8, DESIGN_H - pipe.bottom, 5, pipe.bottom);
+
+        const capH = 16, capExtra = 7;
+        ctx.fillStyle = capColor;
         ctx.fillRect(pipe.x - capExtra/2, pipe.top - capH, pipeWidth + capExtra, capH);
         ctx.fillRect(pipe.x - capExtra/2, DESIGN_H - pipe.bottom, pipeWidth + capExtra, capH);
+        ctx.strokeStyle = outlineColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pipe.x - capExtra/2, pipe.top - capH, pipeWidth + capExtra, capH);
+        ctx.strokeRect(pipe.x - capExtra/2, DESIGN_H - pipe.bottom, pipeWidth + capExtra, capH);
+
+        pipe.hazards.forEach(hazard => {
+          drawHazard(pipe.x + hazard.offsetX, getHazardY(pipe, hazard), hazard.radius);
+        });
       });
+    }
+
+    function drawHazard(x, y, radius) {
+      ctx.save();
+      ctx.shadowColor = "rgba(228,69,67,0.65)";
+      ctx.shadowBlur = 7;
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 6 + worldOffset * 0.012;
+        const pointRadius = i % 2 === 0 ? radius * 1.15 : radius * 0.68;
+        const pointX = x + Math.cos(angle) * pointRadius;
+        const pointY = y + Math.sin(angle) * pointRadius;
+        if (i === 0) ctx.moveTo(pointX, pointY);
+        else ctx.lineTo(pointX, pointY);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#f36a62";
+      ctx.strokeStyle = "#a83b43";
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffd1a8";
+      ctx.beginPath();
+      ctx.arc(x - radius * 0.2, y - radius * 0.2, radius * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     function drawBird() {
@@ -374,64 +615,314 @@
     }
 
     function drawBackground() {
+      const theme = LEVEL_THEMES[Math.min(level - 1, TOTAL_LEVELS - 1)];
       ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
+      const sky = ctx.createLinearGradient(0, 0, 0, DESIGN_H);
+      sky.addColorStop(0, theme.sky[0]);
+      sky.addColorStop(0.65, theme.sky[1]);
+      sky.addColorStop(1, theme.sky[2]);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
 
-      // Ground strip
-      ctx.fillStyle = "#c8a86e";
-      ctx.fillRect(0, DESIGN_H - 20, DESIGN_W, 20);
+      if (theme.stars) {
+        for (let i = 0; i < 32; i++) {
+          const x = (i * 97 + 31) % DESIGN_W;
+          const y = (i * 59 + 22) % 470;
+          ctx.globalAlpha = 0.35 + (Math.sin(worldOffset * 0.04 + i) + 1) * 0.25;
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(x, y, i % 5 === 0 ? 1.7 : 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
 
-      // Grass on top of ground
-      ctx.fillStyle = "#5cb85c";
-      ctx.fillRect(0, DESIGN_H - 22, DESIGN_W, 5);
+      ctx.fillStyle = theme.clouds;
+      const cloudOffset = worldOffset * 0.18;
+      [
+        [50 - cloudOffset % 420, 110, 24],
+        [210 - (cloudOffset * 0.7) % 420, 82, 18],
+        [330 - (cloudOffset * 0.5) % 420, 180, 21]
+      ].forEach(([x, y, r]) => drawCloud(((x % 420) + 420) % 420 - 60, y, r));
+
+      if (theme.wind) {
+        ctx.strokeStyle = theme.wind;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.38;
+        for (let i = 0; i < 7; i++) {
+          const x = ((i * 83 - worldOffset * 1.5) % 420 + 420) % 420 - 30;
+          const y = 120 + (i * 53) % 330;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 24, y - 5);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.fillStyle = theme.hills;
+      ctx.beginPath();
+      ctx.moveTo(0, 548);
+      for (let x = -80; x <= DESIGN_W + 80; x += 80) {
+        ctx.quadraticCurveTo(x - 20 - (worldOffset * 0.12 % 80), 510, x + 40 - (worldOffset * 0.12 % 80), 548);
+      }
+      ctx.lineTo(DESIGN_W, DESIGN_H - 20);
+      ctx.lineTo(0, DESIGN_H - 20);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = theme.ground;
+      ctx.fillRect(0, DESIGN_H - 24, DESIGN_W, 24);
+      ctx.fillStyle = theme.grass;
+      ctx.fillRect(0, DESIGN_H - 24, DESIGN_W, 7);
+      ctx.fillStyle = theme.edge;
+      ctx.fillRect(0, DESIGN_H - 17, DESIGN_W, 3);
+
+      const groundOffset = worldOffset % 24;
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      for (let x = -24 - groundOffset; x < DESIGN_W; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, DESIGN_H);
+        ctx.lineTo(x + 8, DESIGN_H - 17);
+        ctx.lineTo(x + 14, DESIGN_H - 17);
+        ctx.lineTo(x + 6, DESIGN_H);
+        ctx.fill();
+      }
+    }
+
+    function drawCloud(x, y, radius) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.arc(x + radius * 0.9, y - radius * 0.25, radius * 0.75, 0, Math.PI * 2);
+      ctx.arc(x + radius * 1.8, y, radius, 0, Math.PI * 2);
+      ctx.rect(x, y, radius * 1.8, radius);
+      ctx.fill();
+    }
+
+    function drawHeart(x, y, size, filled) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + size * 0.75);
+      ctx.bezierCurveTo(x - size * 1.15, y - size * 0.05, x - size * 0.7, y - size, x, y - size * 0.4);
+      ctx.bezierCurveTo(x + size * 0.7, y - size, x + size * 1.15, y - size * 0.05, x, y + size * 0.75);
+      ctx.fillStyle = filled ? "#ff6075" : "rgba(255,255,255,0.3)";
+      ctx.strokeStyle = "rgba(45,87,103,0.7)";
+      ctx.lineWidth = 1;
+      ctx.fill();
+      ctx.stroke();
     }
 
     function drawScore() {
+      if (!gameStarted || gameOver || levelComplete || gameWon) return;
+      ctx.save();
       ctx.fillStyle = "white";
-      ctx.strokeStyle = "rgba(0,0,0,0.4)";
-      ctx.lineWidth = 3;
-      ctx.font = "bold 28px Arial";
-      ctx.textAlign = "left";
-      ctx.strokeText("Score: " + score, 16, 46);
-      ctx.fillText("Score: " + score, 16, 46);
+      ctx.strokeStyle = "rgba(45,87,103,0.55)";
+      ctx.lineWidth = 7;
+      ctx.textAlign = "center";
+      ctx.font = "700 14px Arial";
+      const themeName = LEVEL_THEMES[Math.min(level - 1, TOTAL_LEVELS - 1)].name.toUpperCase();
+      ctx.fillText(endlessMode ? "ENDLESS MODE" : "LEVEL " + level + " - " + themeName, DESIGN_W / 2, 30);
+      ctx.font = "900 48px Arial";
+      ctx.strokeText(String(score), DESIGN_W / 2, 78);
+      ctx.fillText(String(score), DESIGN_W / 2, 78);
+      if (level >= 4) {
+        const wind = currentWindForce();
+        const windLabel = Math.abs(wind) < 0.02
+          ? "WIND CALMING"
+          : wind < 0 ? "WIND PUSHING UP" : "WIND PUSHING DOWN";
+        ctx.lineWidth = 3;
+        ctx.font = "700 11px Arial";
+        ctx.strokeText(windLabel, DESIGN_W / 2, 104);
+        ctx.fillText(windLabel, DESIGN_W / 2, 104);
+      }
+      for (let i = 0; i < MAX_LIVES; i++) {
+        drawHeart(270 + i * 22, 30, 8, i < lives);
+      }
+      ctx.restore();
     }
 
     function drawSplash() {
-      ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
+      drawBackground();
 
-      // Title
-      ctx.fillStyle = "white";
+      ctx.save();
       ctx.textAlign = "center";
-      ctx.font = "bold 42px Arial";
-      ctx.fillText("🐤 Flippy Bird", DESIGN_W / 2, DESIGN_H / 2 - 60);
+      ctx.shadowColor = "rgba(23,86,112,0.28)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 5;
+      ctx.fillStyle = "white";
+      ctx.strokeStyle = "#337d9a";
+      ctx.lineWidth = 5;
+      ctx.font = "900 44px Arial";
+      ctx.strokeText("Flippy Bird", DESIGN_W / 2, DESIGN_H / 2 - 72);
+      ctx.fillText("Flippy Bird", DESIGN_W / 2, DESIGN_H / 2 - 72);
 
-      ctx.font = "20px Arial";
-      ctx.fillText("Tap anywhere to start", DESIGN_W / 2, DESIGN_H / 2 + 10);
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "rgba(33,94,119,0.35)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(DESIGN_W / 2 - 104, DESIGN_H / 2 - 22, 208, 78, 18);
+      ctx.fill();
+      ctx.stroke();
 
-      ctx.font = "15px Arial";
-      ctx.fillStyle = "#ddd";
-      ctx.fillText("or press SPACE / ↑", DESIGN_W / 2, DESIGN_H / 2 + 42);
+      ctx.fillStyle = "#367d96";
+      ctx.font = "700 17px Arial";
+      ctx.fillText("Tap to fly", DESIGN_W / 2, DESIGN_H / 2 + 12);
+      ctx.font = "13px Arial";
+      ctx.fillText("3 lives, 5 changing worlds", DESIGN_W / 2, DESIGN_H / 2 + 38);
 
-      ctx.textAlign = "left";
+      ctx.fillStyle = "#fff";
+      ctx.font = "700 14px Arial";
+      ctx.fillText("BEST  " + bestScore, DESIGN_W / 2, 82);
+      ctx.restore();
+    }
+
+    function drawEndScreen() {
+      if (lifeLost) {
+        drawLifeLostScreen();
+        return;
+      }
+      if (gameOver) {
+        drawGameOverScreen();
+        return;
+      }
+
+      ctx.fillStyle = "rgba(18,48,65,0.46)";
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "white";
+      ctx.strokeStyle = "#337d9a";
+      ctx.lineWidth = 5;
+      ctx.font = "900 34px Arial";
+      const title = gameWon ? "YOU WIN!" : "LEVEL " + level + " CLEAR!";
+      ctx.strokeText(title, DESIGN_W / 2, DESIGN_H / 2 - 68);
+      ctx.fillText(title, DESIGN_W / 2, DESIGN_H / 2 - 68);
+
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "rgba(51,125,154,0.45)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(DESIGN_W / 2 - 126, DESIGN_H / 2 - 38, 252, 138, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#367d96";
+      ctx.font = "700 18px Arial";
+      ctx.fillText(gameWon ? "All 5 levels cleared!" : "Score: " + score, DESIGN_W / 2, DESIGN_H / 2 + 2);
+      ctx.font = "12px Arial";
+      const upcoming = LEVEL_THEMES[Math.min(level, TOTAL_LEVELS - 1)];
+      ctx.fillText(
+        gameWon ? "Tap to fly on in endless mode" : "Next: " + upcoming.name + " - " + LEVEL_RULES[level],
+        DESIGN_W / 2,
+        DESIGN_H / 2 + 31
+      );
+      ctx.fillStyle = "#f0a92e";
+      ctx.font = "700 17px Arial";
+      ctx.fillText("TAP TO CONTINUE", DESIGN_W / 2, DESIGN_H / 2 + 70);
+      ctx.restore();
+    }
+
+    function drawLifeLostScreen() {
+      const centerY = DESIGN_H / 2;
+      ctx.fillStyle = "rgba(13,42,59,0.56)";
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "white";
+      ctx.strokeStyle = "#337d9a";
+      ctx.lineWidth = 5;
+      ctx.font = "900 36px Arial";
+      ctx.strokeText("LIFE LOST", DESIGN_W / 2, centerY - 75);
+      ctx.fillText("LIFE LOST", DESIGN_W / 2, centerY - 75);
+
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.roundRect(42, centerY - 48, DESIGN_W - 84, 150, 22);
+      ctx.fill();
+      for (let i = 0; i < MAX_LIVES; i++) {
+        drawHeart(DESIGN_W / 2 - 28 + i * 28, centerY - 8, 10, i < lives);
+      }
+
+      ctx.fillStyle = "#526e79";
+      ctx.font = "700 14px Arial";
+      ctx.fillText(lives + (lives === 1 ? " LIFE LEFT" : " LIVES LEFT"), DESIGN_W / 2, centerY + 27);
+      ctx.fillStyle = "#367d96";
+      ctx.font = "700 16px Arial";
+      ctx.fillText("TAP TO CONTINUE", DESIGN_W / 2, centerY + 75);
+      ctx.restore();
     }
 
     function drawGameOverScreen() {
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      const centerY = DESIGN_H / 2;
+      ctx.fillStyle = "rgba(13,42,59,0.62)";
       ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
 
-      ctx.fillStyle = "white";
+      ctx.save();
       ctx.textAlign = "center";
+      ctx.fillStyle = "#d9f7ff";
+      ctx.font = "700 12px Arial";
+      ctx.fillText("FLIGHT ENDED", DESIGN_W / 2, centerY - 151);
 
-      ctx.font = "bold 38px Arial";
-      ctx.fillText("GAME OVER", DESIGN_W / 2, DESIGN_H / 2 - 30);
+      ctx.fillStyle = "white";
+      ctx.strokeStyle = "#337d9a";
+      ctx.lineWidth = 5;
+      ctx.font = "900 38px Arial";
+      ctx.strokeText("GAME OVER", DESIGN_W / 2, centerY - 116);
+      ctx.fillText("GAME OVER", DESIGN_W / 2, centerY - 116);
 
-      ctx.font = "22px Arial";
-      ctx.fillText("Score: " + score, DESIGN_W / 2, DESIGN_H / 2 + 12);
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.font = "15px Arial";
+      ctx.fillText("Every flight is a fresh chance.", DESIGN_W / 2, centerY - 91);
 
-      ctx.font = "18px Arial";
-      ctx.fillStyle = "#ffd700";
-      ctx.fillText("👆 Tap to Restart", DESIGN_W / 2, DESIGN_H / 2 + 50);
+      ctx.shadowColor = "rgba(8,38,53,0.28)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.roundRect(28, centerY - 75, DESIGN_W - 56, 205, 24);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      ctx.fillStyle = "#6d8490";
+      ctx.font = "700 13px Arial";
+      ctx.fillText("YOUR SCORE", DESIGN_W / 2, centerY - 39);
+
+      ctx.fillStyle = "#183c4c";
+      ctx.font = "900 58px Arial";
+      ctx.fillText(String(score), DESIGN_W / 2, centerY + 17);
+
+      ctx.strokeStyle = "#e8eef0";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(58, centerY + 38);
+      ctx.lineTo(DESIGN_W - 58, centerY + 38);
+      ctx.stroke();
 
       ctx.textAlign = "left";
+      ctx.fillStyle = "#71838b";
+      ctx.font = "700 13px Arial";
+      ctx.fillText("PERSONAL BEST", 58, centerY + 64);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#183c4c";
+      ctx.font = "800 18px Arial";
+      ctx.fillText(String(bestScore), DESIGN_W - 58, centerY + 65);
+
+      const buttonGradient = ctx.createLinearGradient(0, centerY + 73, 0, centerY + 117);
+      buttonGradient.addColorStop(0, "#ffe27a");
+      buttonGradient.addColorStop(1, "#ffbd3c");
+      ctx.fillStyle = buttonGradient;
+      ctx.beginPath();
+      ctx.roundRect(58, centerY + 77, DESIGN_W - 116, 42, 14);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#604719";
+      ctx.font = "800 15px Arial";
+      ctx.fillText("TAP TO RESTART", DESIGN_W / 2, centerY + 103);
+      ctx.restore();
     }
 
     /* ============================================================
@@ -442,12 +933,19 @@
       const dt = Math.min((timestamp - lastFrameTime) / (1000 / 60), 3);
       lastFrameTime = timestamp;
 
-      if (gameOver) {
+      if (shakeTime > 0) {
+        shakeTime -= dt;
+        ctx.save();
+        ctx.translate((Math.random() - 0.5) * 8 * (shakeTime / 18), (Math.random() - 0.5) * 8 * (shakeTime / 18));
+      }
+
+      if (gameOver || levelComplete || gameWon || lifeLost) {
         drawBackground();
         drawPipes();
         drawBird();
         drawScore();
-        drawGameOverScreen();
+        drawEndScreen();
+        if (shakeTime > 0) ctx.restore();
         animFrameId = null;
         return;
       }
@@ -456,7 +954,21 @@
       drawBackground();
       drawPipes();
       drawBird();
+      particles.forEach(p => {
+        ctx.fillStyle = `rgba(255, 244, 180, ${Math.max(0, p.life / 24)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
       drawScore();
+
+      if (gameOver || levelComplete || gameWon || lifeLost) {
+        drawEndScreen();
+        animFrameId = null;
+        return;
+      }
+
+      if (shakeTime > 0) ctx.restore();
 
       animFrameId = requestAnimationFrame(loop);
     }

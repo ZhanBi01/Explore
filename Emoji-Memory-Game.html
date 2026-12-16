@@ -26,7 +26,7 @@
       min-height: 100vh;
       min-height: 100dvh;
       margin: 0;
-      padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px));
       display: flex;
       justify-content: center;
       align-items: center;
@@ -38,11 +38,11 @@
     }
 
     main {
-      width: min(100%, 460px);
+      width: min(100%, 400px);
     }
 
     header {
-      margin-bottom: 20px;
+      margin-bottom: 14px;
       text-align: center;
     }
 
@@ -67,15 +67,61 @@
       font-size: 0.92rem;
     }
 
+    .mode-picker {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mode-btn {
+      min-height: 48px;
+      padding: 6px 4px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(20, 24, 32, 0.88);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .mode-btn span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 500;
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      border-color: rgba(218, 143, 255, 0.75);
+      background: rgba(191, 90, 242, 0.18);
+      color: #eac5ff;
+    }
+
+    .mode-btn:active {
+      transform: scale(0.97);
+    }
+
+    .mode-btn:focus-visible {
+      outline: 3px solid #da8fff;
+      outline-offset: 2px;
+    }
+
     .stats {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
     .stat {
-      padding: 11px 8px;
+      min-width: 0;
+      padding: 10px 5px;
       border: 1px solid var(--border);
       border-radius: 14px;
       background: rgba(20, 24, 32, 0.88);
@@ -84,7 +130,7 @@
 
     .stat-value {
       display: block;
-      font-size: 1.15rem;
+      font-size: clamp(0.95rem, 4vw, 1.15rem);
       font-weight: 750;
       font-variant-numeric: tabular-nums;
     }
@@ -96,11 +142,27 @@
       font-size: 0.72rem;
     }
 
+    .progress-track {
+      height: 7px;
+      margin: 0 2px 12px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.1);
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #bf5af2, #30d158);
+      transition: width 240ms ease;
+    }
+
     .board {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: clamp(8px, 2.5vw, 12px);
-      padding: clamp(10px, 3vw, 14px);
+      grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+      gap: clamp(7px, 2vw, 10px);
+      padding: clamp(9px, 2.4vw, 11px);
       border: 1px solid var(--border);
       border-radius: 20px;
       background: rgba(20, 24, 32, 0.72);
@@ -120,6 +182,7 @@
       cursor: pointer;
       touch-action: manipulation;
       transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+      transform-style: preserve-3d;
     }
 
     .card::before {
@@ -136,6 +199,34 @@
 
     .card:active:not(:disabled) {
       transform: scale(0.95);
+    }
+
+    .card.is-revealed:not(.is-matched) {
+      animation: card-reveal 220ms ease-out;
+    }
+
+    .card.is-mismatched {
+      border-color: rgba(255, 107, 129, 0.8);
+      background: rgba(255, 107, 129, 0.16);
+      animation: mismatch-shake 260ms ease-in-out;
+    }
+
+    .card.is-matched {
+      animation: match-pop 260ms ease-out;
+    }
+
+    @keyframes card-reveal {
+      from { transform: rotateY(82deg) scale(0.94); }
+      to { transform: rotateY(0) scale(1); }
+    }
+
+    @keyframes mismatch-shake {
+      25% { transform: translateX(-3px); }
+      75% { transform: translateX(3px); }
+    }
+
+    @keyframes match-pop {
+      50% { transform: scale(1.07); }
     }
 
     .card:focus-visible,
@@ -173,7 +264,7 @@
 
     .message {
       min-height: 1.5em;
-      margin: 14px 0 0;
+      margin: 10px 0 0;
       color: var(--muted);
       font-size: 0.9rem;
       text-align: center;
@@ -187,7 +278,7 @@
     .actions {
       display: flex;
       justify-content: center;
-      margin-top: 12px;
+      margin-top: 8px;
     }
 
     .restart {
@@ -212,10 +303,16 @@
       transform: scale(0.97);
     }
 
+    .restart:disabled {
+      cursor: default;
+      filter: saturate(0.65);
+      opacity: 0.75;
+    }
+
     .back-link {
       display: block;
       width: fit-content;
-      margin: 16px auto 0;
+      margin: 6px auto 0;
       padding: 8px;
       color: var(--muted);
       font-size: 0.86rem;
@@ -244,6 +341,15 @@
       .stat {
         padding: 9px 5px;
       }
+
+      .stat-label {
+        font-size: 0.65rem;
+      }
+
+      .board {
+        gap: 7px;
+        padding: 9px;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -252,6 +358,7 @@
       *::after {
         scroll-behavior: auto !important;
         transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
       }
     }
   </style>
@@ -261,17 +368,27 @@
     <header>
       <p class="eyebrow">Mini Web Apps</p>
       <h1>Emoji Memory</h1>
-      <p class="subtitle">Find all 8 matching pairs.</p>
+      <p class="subtitle" id="subtitle">Choose a board size and find every pair.</p>
     </header>
 
-    <section class="stats" aria-label="Game statistics">
-      <div class="stat"><span class="stat-value" id="flip-count">0</span><span class="stat-label">Flips</span></div>
-      <div class="stat"><span class="stat-value" id="pair-count">0 / 8</span><span class="stat-label">Pairs</span></div>
-      <div class="stat"><span class="stat-value" id="timer">0:00</span><span class="stat-label">Time</span></div>
+    <section class="mode-picker" aria-label="Choose difficulty">
+      <button class="mode-btn" type="button" data-mode="quick" aria-pressed="false">Quick<span>6 pairs</span></button>
+      <button class="mode-btn" type="button" data-mode="classic" aria-pressed="true">Classic<span>8 pairs</span></button>
+      <button class="mode-btn" type="button" data-mode="expert" aria-pressed="false">Expert<span>12 pairs</span></button>
     </section>
 
+    <section class="stats" aria-label="Game statistics">
+      <div class="stat"><span class="stat-value" id="flip-count">0</span><span class="stat-label">Moves</span></div>
+      <div class="stat"><span class="stat-value" id="pair-count">0 / 8</span><span class="stat-label">Pairs</span></div>
+      <div class="stat"><span class="stat-value" id="timer">0:00</span><span class="stat-label">Time</span></div>
+      <div class="stat"><span class="stat-value" id="best-flips">—</span><span class="stat-label">Best moves</span></div>
+    </section>
+
+    <div class="progress-track" id="progress-track" role="progressbar" aria-label="Pairs found" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
     <section class="board" id="game-grid" aria-label="Emoji memory cards"></section>
-    <p class="message" id="game-message" aria-live="polite">Tap a card to start.</p>
+    <p class="message" id="game-message" aria-live="polite">Tap two cards to find a match.</p>
     <div class="actions">
       <button class="restart" id="restart" type="button">Restart game</button>
     </div>
@@ -279,16 +396,28 @@
   </main>
 
   <script>
-    const emojis = ['🐶', '🐱', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁'];
+    const emojis = ['🐶', '🐱', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐸', '🐵', '🐰', '🐧'];
+    const modeSettings = {
+      quick: { pairs: 6, columns: 3 },
+      classic: { pairs: 8, columns: 4 },
+      expert: { pairs: 12, columns: 4 }
+    };
     const grid = document.getElementById('game-grid');
     const flipCount = document.getElementById('flip-count');
     const pairCount = document.getElementById('pair-count');
     const timerDisplay = document.getElementById('timer');
+    const bestFlipsDisplay = document.getElementById('best-flips');
+    const progressTrack = document.getElementById('progress-track');
+    const progressFill = document.getElementById('progress-fill');
+    const subtitle = document.getElementById('subtitle');
     const message = document.getElementById('game-message');
+    const restartButton = document.getElementById('restart');
     let flippedCards = [];
     let matchedPairs = 0;
     let flips = 0;
     let seconds = 0;
+    let currentMode = 'classic';
+    let pairTotal = modeSettings[currentMode].pairs;
     let canFlip = true;
     let timerInterval = null;
     let mismatchTimeout = null;
@@ -311,6 +440,20 @@
       timerDisplay.textContent = formatTime(seconds);
     }
 
+    function updateBestFlips() {
+      const savedBest = Number(localStorage.getItem(`emoji-memory-best-${currentMode}`));
+      bestFlipsDisplay.textContent = Number.isSafeInteger(savedBest) && savedBest > 0
+        ? String(savedBest)
+        : '—';
+    }
+
+    function updateProgress() {
+      pairCount.textContent = `${matchedPairs} / ${pairTotal}`;
+      progressTrack.setAttribute('aria-valuemax', String(pairTotal));
+      progressTrack.setAttribute('aria-valuenow', String(matchedPairs));
+      progressFill.style.width = `${(matchedPairs / pairTotal) * 100}%`;
+    }
+
     function startTimer() {
       if (timerInterval !== null) return;
       timerInterval = window.setInterval(() => {
@@ -321,7 +464,9 @@
 
     function createBoard() {
       grid.replaceChildren();
-      shuffle([...emojis, ...emojis]).forEach((emoji) => {
+      grid.style.setProperty('--columns', String(modeSettings[currentMode].columns));
+      grid.dataset.mode = currentMode;
+      shuffle([...emojis.slice(0, pairTotal), ...emojis.slice(0, pairTotal)]).forEach((emoji) => {
         const card = document.createElement('button');
         card.className = 'card';
         card.type = 'button';
@@ -371,14 +516,20 @@
         first.disabled = true;
         second.disabled = true;
         matchedPairs++;
-        pairCount.textContent = `${matchedPairs} / ${emojis.length}`;
+        updateProgress();
         flippedCards = [];
         canFlip = true;
 
-        if (matchedPairs === emojis.length) {
+        if (matchedPairs === pairTotal) {
           window.clearInterval(timerInterval);
           timerInterval = null;
-          message.textContent = `You found every pair in ${flips} flips and ${formatTime(seconds)}! 🎉`;
+          const previousBest = Number(localStorage.getItem(`emoji-memory-best-${currentMode}`));
+          const isNewBest = !Number.isSafeInteger(previousBest) || previousBest <= 0 || flips < previousBest;
+          if (isNewBest) {
+            localStorage.setItem(`emoji-memory-best-${currentMode}`, String(flips));
+            updateBestFlips();
+          }
+          message.textContent = `All ${pairTotal} pairs in ${flips} moves and ${formatTime(seconds)}!${isNewBest ? ' New best!' : ''} 🎉`;
           message.classList.add('is-win');
         } else {
           message.textContent = 'A match! Keep going.';
@@ -387,7 +538,11 @@
       }
 
       message.textContent = 'Not a match. Try again!';
+      first.classList.add('is-mismatched');
+      second.classList.add('is-mismatched');
       mismatchTimeout = window.setTimeout(() => {
+        first.classList.remove('is-mismatched');
+        second.classList.remove('is-mismatched');
         hideCard(first);
         hideCard(second);
         flippedCards = [];
@@ -411,15 +566,30 @@
       flips = 0;
       seconds = 0;
       canFlip = true;
+      restartButton.textContent = 'Restart game';
       flipCount.textContent = '0';
-      pairCount.textContent = `0 / ${emojis.length}`;
+      updateProgress();
+      updateBestFlips();
       updateTimer();
-      message.textContent = 'Tap a card to start.';
+      subtitle.textContent = `Find all ${pairTotal} matching pairs.`;
+      message.textContent = 'Tap two cards to find a match.';
       message.classList.remove('is-win');
       createBoard();
     }
 
-    document.getElementById('restart').addEventListener('click', resetGame);
+    document.querySelectorAll('.mode-btn').forEach((button) => {
+      button.addEventListener('click', () => {
+        currentMode = button.dataset.mode;
+        pairTotal = modeSettings[currentMode].pairs;
+        document.querySelectorAll('.mode-btn').forEach((modeButton) => {
+          modeButton.setAttribute('aria-pressed', String(modeButton === button));
+        });
+        resetGame();
+      });
+    });
+
+    restartButton.addEventListener('click', resetGame);
+    updateBestFlips();
     createBoard();
   </script>
 </body>

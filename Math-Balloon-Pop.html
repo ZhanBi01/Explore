@@ -51,22 +51,34 @@
       gap: 8px;
     }
 
-    /* Top bar for score and timer (hidden until game starts) */
+    /* Top bar for score, streak, and timer (hidden until game starts) */
     #ui-container {
       display: none;
       justify-content: space-between;
       align-items: center;
       width: 100%;
       flex-shrink: 0;
-      padding: 0 4px;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      background: rgba(15, 30, 48, 0.72);
+      box-shadow: 0 5px 16px rgba(0,0,0,0.18);
     }
-    #score-board, #timer-board {
-      font-size: clamp(18px, 4.8vw, 24px);
+    #score-board, #streak-board, #timer-board {
+      font-size: clamp(14px, 3.8vw, 20px);
       font-weight: bold;
       text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+      white-space: nowrap;
+    }
+    #score-board {
+      color: #fff;
+    }
+    #streak-board {
+      color: #ffd166;
     }
     #timer-board {
-      color: #ff4757;
+      color: #ff8b9b;
     }
 
     /* Main Menu Screen Layout */
@@ -75,8 +87,11 @@
       max-width: 500px;
       flex: 1 1 auto;
       max-height: 600px;
-      background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
-      border: 4px solid #fff;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(74, 144, 226, 0.25), transparent 40%),
+        radial-gradient(circle at 90% 85%, rgba(255, 107, 129, 0.18), transparent 38%),
+        linear-gradient(145deg, #253b55, #17283e);
+      border: 2px solid rgba(255,255,255,0.74);
       border-radius: 12px;
       display: flex;
       flex-direction: column;
@@ -89,13 +104,16 @@
     #menu-screen h1 {
       font-size: clamp(26px, 7.5vw, 38px);
       margin: 0 0 8px 0;
-      color: #a1c4fd;
-      letter-spacing: 1px;
+      color: #b8d5ff;
+      letter-spacing: 1.5px;
+      text-shadow: 0 4px 18px rgba(91,150,255,0.35);
     }
     #menu-screen p {
       font-size: clamp(15px, 4vw, 18px);
       margin: 0 0 28px 0;
-      color: #bbb;
+      color: #d3deeb;
+      max-width: 310px;
+      line-height: 1.45;
     }
 
     /* Menu Buttons */
@@ -122,6 +140,24 @@
     #btn-easy { background-color: #2ed573; color: white; }
     #btn-normal { background-color: #1e90ff; color: white; }
     #btn-hard { background-color: #ff4757; color: white; }
+
+    #submit-answer-btn {
+      padding: 8px 12px;
+      font-size: 15px;
+      font-weight: 800;
+      border: 2px solid rgba(255,255,255,0.5);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #41df92, #20b966);
+      color: #103c2b;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 #147d47;
+    }
+    #submit-answer-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #147d47;
+    }
 
     /* Responsive Canvas Wrapper (hidden until game starts) */
     #canvas-container {
@@ -163,11 +199,13 @@
 
     /* Input text box (>= 16px prevents iOS Safari zoom) */
     #answerInput {
+      flex: 1 1 140px;
       padding: 8px 12px;
       font-size: 22px;
       font-weight: bold;
       width: 180px;
-      max-width: 65%;
+      min-width: 80px;
+      max-width: 180px;
       text-align: center;
       border: 3px solid #fff;
       border-radius: 8px;
@@ -301,12 +339,13 @@
   <div id="game-wrapper">
     <div id="ui-container">
       <div id="score-board">Score: 0</div>
+      <div id="streak-board">Streak: 0</div>
       <div id="timer-board">Time Left: 2:00</div>
     </div>
 
     <div id="menu-screen">
       <h1>MATH BALLOON POP</h1>
-      <p>Select your difficulty to begin:</p>
+      <p>Solve the sums, pop the matching balloons, and build a streak.</p>
       <button class="menu-btn" id="btn-easy" data-difficulty="easy">Easy</button>
       <button class="menu-btn" id="btn-normal" data-difficulty="normal">Normal</button>
       <button class="menu-btn" id="btn-hard" data-difficulty="hard">Hard</button>
@@ -319,6 +358,7 @@
     <div id="controls-area">
       <div id="input-row">
         <input type="text" inputmode="numeric" pattern="[0-9]*" id="answerInput" placeholder="Answer..." autocomplete="off">
+        <button type="button" id="submit-answer-btn">Pop</button>
         <button type="button" id="toggle-keypad-btn">🔢 Pad</button>
       </div>
 
@@ -351,11 +391,13 @@
     const canvasContainer = document.getElementById("canvas-container");
     const answerInput = document.getElementById("answerInput");
     const scoreBoard = document.getElementById("score-board");
+    const streakBoard = document.getElementById("streak-board");
     const timerBoard = document.getElementById("timer-board");
     const menuScreen = document.getElementById("menu-screen");
     const uiContainer = document.getElementById("ui-container");
     const controlsArea = document.getElementById("controls-area");
     const inputRow = document.getElementById("input-row");
+    const submitAnswerBtn = document.getElementById("submit-answer-btn");
     const mobileKeypad = document.getElementById("mobile-keypad");
     const toggleKeypadBtn = document.getElementById("toggle-keypad-btn");
     const gameoverActions = document.getElementById("gameover-actions");
@@ -436,8 +478,16 @@
     // Core Game States
     let balloons = [];
     let score = 0;
+    let streak = 0;
+    let bestStreak = 0;
     let totalBalloonsSpawned = 0;
+    let correctPops = 0;
     let spawnTimer = 0;
+    let sceneTime = 0;
+    let particles = [];
+    let feedbackText = "";
+    let feedbackColor = "#ffffff";
+    let feedbackTimer = 0;
     let gameOver = false;
     let gameStarted = false;
     let countdownInterval = null;
@@ -445,7 +495,14 @@
     let lastFrameTime = 0;
 
     let timeLeft = 120;
-    const colors = ["#ff4757", "#2ed573", "#1e90ff", "#ffa502", "#9b59b6", "#ff6b81"];
+    const colors = [
+      { light: "#ff9ba7", base: "#ff4757", dark: "#bc2e4a" },
+      { light: "#9affc2", base: "#2ed573", dark: "#15984d" },
+      { light: "#9cddff", base: "#1e90ff", dark: "#1452ad" },
+      { light: "#ffe09a", base: "#ffa502", dark: "#bd6800" },
+      { light: "#e1b7ff", base: "#9b59b6", dark: "#60317d" },
+      { light: "#ffb2ca", base: "#ff6b81", dark: "#b53254" }
+    ];
 
     // DIFFICULTY PROFILES
     let currentDifficulty = "hard";
@@ -493,6 +550,8 @@
       }
     });
 
+    submitAnswerBtn.addEventListener("click", checkAnswer);
+
     btnPlayAgain.addEventListener("click", () => {
       startGame(currentDifficulty);
     });
@@ -528,8 +587,15 @@
       // Reset state
       balloons = [];
       score = 0;
+      streak = 0;
+      bestStreak = 0;
       totalBalloonsSpawned = 0;
+      correctPops = 0;
       spawnTimer = 0;
+      sceneTime = 0;
+      particles = [];
+      feedbackTimer = 0;
+      feedbackText = "";
       timeLeft = 120;
       gameOver = false;
       gameStarted = true;
@@ -595,20 +661,28 @@
     function checkAnswer() {
       if (gameOver) return;
       const raw = answerInput.value.trim();
-      if (raw === "") return;
+      if (raw === "") {
+        showFeedback("Type an answer first", "#ffe29a");
+        return;
+      }
 
       const playerAnswer = parseInt(raw, 10);
-      if (Number.isNaN(playerAnswer)) return;
-
-      for (let i = 0; i < balloons.length; i++) {
-        if (balloons[i].answer === playerAnswer) {
-          score += 1;
-          updateScore();
-          balloons.splice(i, 1);
-          answerInput.value = "";
-          break;
-        }
+      const balloonIndex = balloons.findIndex(balloon => balloon.answer === playerAnswer);
+      if (Number.isNaN(playerAnswer) || balloonIndex === -1) {
+        showFeedback("No balloon has that answer", "#ffd166");
+        return;
       }
+
+      const [popped] = balloons.splice(balloonIndex, 1);
+      correctPops++;
+      streak++;
+      bestStreak = Math.max(bestStreak, streak);
+      const bonus = streak % 5 === 0 ? 3 : 0;
+      score += 1 + bonus;
+      updateScore();
+      spawnPopEffect(popped);
+      showFeedback(bonus ? "5 in a row! +3 bonus" : streak > 1 ? streak + " in a row!" : "Great pop!", "#fff2a6");
+      answerInput.value = "";
     }
 
     // Native keyboard input
@@ -618,7 +692,6 @@
       if (answerInput.value !== cleaned) {
         answerInput.value = cleaned;
       }
-      checkAnswer();
     });
 
     // Touch keypad input (pointerdown = instant response, no 300ms delay)
@@ -637,25 +710,27 @@
             answerInput.value += key;
           }
         }
-        checkAnswer();
       });
     });
 
     // Support hardware keyboards even when touch keypad mode is active
     window.addEventListener("keydown", function(e) {
       if (!gameStarted || gameOver) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        checkAnswer();
+        return;
+      }
       if (document.activeElement === answerInput && !answerInput.readOnly) return;
 
       if (e.key >= "0" && e.key <= "9") {
         e.preventDefault();
         if (answerInput.value.length < 4) {
           answerInput.value += e.key;
-          checkAnswer();
         }
       } else if (e.key === "Backspace") {
         e.preventDefault();
         answerInput.value = answerInput.value.slice(0, -1);
-        checkAnswer();
       } else if (e.key === "Escape") {
         e.preventDefault();
         answerInput.value = "";
@@ -664,6 +739,29 @@
 
     function updateScore() {
       scoreBoard.innerText = "Score: " + score;
+      streakBoard.innerText = "Streak: " + streak;
+    }
+
+    function showFeedback(message, color) {
+      feedbackText = message;
+      feedbackColor = color;
+      feedbackTimer = 65;
+    }
+
+    function spawnPopEffect(balloon) {
+      for (let i = 0; i < 16; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 3.5;
+        particles.push({
+          x: balloon.x,
+          y: balloon.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 2 + Math.random() * 4,
+          life: 22 + Math.random() * 14,
+          color: balloon.color.base
+        });
+      }
     }
 
     function updateTimerDisplay() {
@@ -717,38 +815,124 @@
 
     function drawFrame() {
       ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
+      const sky = ctx.createLinearGradient(0, 0, 0, DESIGN_H);
+      sky.addColorStop(0, "#83d9ef");
+      sky.addColorStop(0.58, "#b4e7f2");
+      sky.addColorStop(1, "#e5f5ec");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+
+      const sun = ctx.createRadialGradient(355, 65, 8, 355, 65, 100);
+      sun.addColorStop(0, "rgba(255,244,184,0.42)");
+      sun.addColorStop(1, "rgba(255,244,184,0)");
+      ctx.fillStyle = sun;
+      ctx.fillRect(255, 0, 185, 180);
+
+      ctx.fillStyle = "rgba(255,255,255,0.38)";
+      drawCloud((sceneTime * 0.18 + 55) % 540 - 70, 105, 26);
+      drawCloud((sceneTime * 0.12 + 320) % 580 - 70, 220, 18);
+      drawCloud((sceneTime * 0.15 + 470) % 600 - 70, 365, 22);
+
+      ctx.fillStyle = "rgba(54,164,151,0.18)";
+      ctx.beginPath();
+      ctx.moveTo(0, 485);
+      ctx.quadraticCurveTo(100, 435, 205, 488);
+      ctx.quadraticCurveTo(330, 430, DESIGN_W, 485);
+      ctx.lineTo(DESIGN_W, DESIGN_H);
+      ctx.lineTo(0, DESIGN_H);
+      ctx.closePath();
+      ctx.fill();
 
       for (let i = 0; i < balloons.length; i++) {
-        let b = balloons[i];
+        const b = balloons[i];
+        const balloonGradient = ctx.createRadialGradient(
+          b.x - b.radius * 0.35,
+          b.y - b.radius * 0.42,
+          b.radius * 0.08,
+          b.x,
+          b.y,
+          b.radius * 1.15
+        );
+        balloonGradient.addColorStop(0, b.color.light);
+        balloonGradient.addColorStop(0.55, b.color.base);
+        balloonGradient.addColorStop(1, b.color.dark);
 
-        ctx.fillStyle = b.color;
+        ctx.save();
+        ctx.shadowColor = "rgba(28,66,92,0.2)";
+        ctx.shadowBlur = 9;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = balloonGradient;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = "rgba(24,56,86,0.2)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(b.x, b.y + b.radius);
         ctx.lineTo(b.x - 7, b.y + b.radius + 10);
         ctx.lineTo(b.x + 7, b.y + b.radius + 10);
         ctx.closePath();
+        ctx.fillStyle = b.color.base;
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(0,0,0,0.2)";
+        ctx.strokeStyle = "rgba(30,67,86,0.4)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(b.x, b.y + b.radius + 10);
         ctx.lineTo(b.x, b.y + b.radius + 35);
         ctx.stroke();
 
+        ctx.fillStyle = "rgba(255,255,255,0.55)";
+        ctx.beginPath();
+        ctx.ellipse(b.x - b.radius * 0.38, b.y - b.radius * 0.32, b.radius * 0.18, b.radius * 0.34, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = "white";
-        ctx.font = "bold 16px Arial";
+        ctx.font = "bold 17px Arial";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.shadowColor = "black";
+        ctx.shadowColor = "rgba(18,31,53,0.8)";
         ctx.shadowBlur = 4;
         ctx.fillText(b.question, b.x, b.y);
-        ctx.shadowBlur = 0;
+        ctx.restore();
       }
+
+      particles.forEach(particle => {
+        ctx.globalAlpha = Math.max(0, particle.life / 36);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      if (feedbackTimer > 0) {
+        ctx.save();
+        ctx.font = "bold 16px Arial";
+        const badgeWidth = Math.min(ctx.measureText(feedbackText).width + 30, DESIGN_W - 32);
+        ctx.fillStyle = "rgba(20,46,66,0.84)";
+        ctx.beginPath();
+        ctx.roundRect((DESIGN_W - badgeWidth) / 2, 18, badgeWidth, 34, 17);
+        ctx.fill();
+        ctx.fillStyle = feedbackColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(feedbackText, DESIGN_W / 2, 35, badgeWidth - 20);
+        ctx.restore();
+      }
+    }
+
+    function drawCloud(x, y, radius) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.arc(x + radius * 0.9, y - radius * 0.22, radius * 0.72, 0, Math.PI * 2);
+      ctx.arc(x + radius * 1.75, y, radius * 0.9, 0, Math.PI * 2);
+      ctx.rect(x, y, radius * 1.75, radius);
+      ctx.fill();
     }
 
     function loop(timestamp) {
@@ -763,6 +947,18 @@
       const dt = Math.min((timestamp - lastFrameTime) / (1000 / 60), 3);
       lastFrameTime = timestamp;
 
+      sceneTime += dt;
+      feedbackTimer = Math.max(0, feedbackTimer - dt);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const particle = particles[i];
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vx *= 0.97;
+        particle.vy = particle.vy * 0.97 + 0.04 * dt;
+        particle.life -= dt;
+        if (particle.life <= 0) particles.splice(i, 1);
+      }
+
       spawnTimer += dt;
       if (spawnTimer >= spawnRate) {
         spawnBalloon();
@@ -776,6 +972,8 @@
 
         if (b.y + b.radius < 0) {
           score -= 1;
+          streak = 0;
+          showFeedback("Balloon missed - streak reset", "#ff9ba7");
           updateScore();
           balloons.splice(i, 1);
         }
@@ -794,10 +992,9 @@
       ctx.font = "bold 40px Arial";
       ctx.fillText("TIME'S UP!", DESIGN_W / 2, DESIGN_H / 2 - 105);
 
-      let accuracy = 0;
-      if (totalBalloonsSpawned > 0 && score > 0) {
-        accuracy = Math.round((score / totalBalloonsSpawned) * 100);
-      }
+      const accuracy = totalBalloonsSpawned > 0
+        ? Math.round((correctPops / totalBalloonsSpawned) * 100)
+        : 0;
 
       let gradeText = "";
       let gradeColor = "";
@@ -824,18 +1021,21 @@
       ctx.fillText(`Difficulty Preset: ${currentDifficulty.toUpperCase()}`, DESIGN_W / 2, DESIGN_H / 2 - 55);
       ctx.font = "22px Arial";
       ctx.fillText(`Balloons Spawned: ${totalBalloonsSpawned}`, DESIGN_W / 2, DESIGN_H / 2 - 18);
-      ctx.fillText(`Your Clean Score: ${score}`, DESIGN_W / 2, DESIGN_H / 2 + 16);
+      ctx.fillText(`Your Score: ${score}`, DESIGN_W / 2, DESIGN_H / 2 + 16);
 
       ctx.font = "bold 26px Arial";
-      ctx.fillText(`Accuracy: ${accuracy}%`, DESIGN_W / 2, DESIGN_H / 2 + 62);
+      ctx.fillText(`Accuracy: ${accuracy}%`, DESIGN_W / 2, DESIGN_H / 2 + 54);
+
+      ctx.font = "18px Arial";
+      ctx.fillText(`Best streak: ${bestStreak}`, DESIGN_W / 2, DESIGN_H / 2 + 88);
 
       ctx.fillStyle = gradeColor;
       ctx.font = "bold 30px Arial";
-      ctx.fillText(gradeText, DESIGN_W / 2, DESIGN_H / 2 + 112);
+      ctx.fillText(gradeText, DESIGN_W / 2, DESIGN_H / 2 + 128);
 
       ctx.font = "16px Arial";
       ctx.fillStyle = "#bbb";
-      ctx.fillText("Tap Play Again below to retry", DESIGN_W / 2, DESIGN_H / 2 + 165);
+      ctx.fillText("Tap Play Again below to retry", DESIGN_W / 2, DESIGN_H / 2 + 166);
 
       ctx.textAlign = "left";
     }
