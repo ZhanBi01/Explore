@@ -154,6 +154,11 @@
         drawPipes();
         drawBird();
         drawScore();
+        ctx.fillStyle = feedbackType === "failure"
+          ? "rgba(60,20,28,0.34)"
+          : "rgba(20,60,48,0.22)";
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        drawPauseFeedback();
       }
     }
 
@@ -161,9 +166,9 @@
       if (gameOver || lifeLost || pendingEndState || levelComplete || gameWon) return;
       lives--;
       shakeTime = 18;
-      playTone(150, 0.22, 0.06);
       pendingEndState = lives <= 0 ? "gameOver" : "lifeLost";
       collisionPauseRemaining = 60;
+      startPauseFeedback("failure");
     }
 
     function triggerGameOver() {
@@ -233,11 +238,19 @@
     let shakeTime = 0;
     let bestScore = Number(localStorage.getItem("flippy-bird-best") || 0);
     let particles = [];
+    let feedbackType = null;
+    let feedbackElapsed = 0;
+    let feedbackParticles = [];
     let audioContext = null;
 
-    function playTone(frequency, duration, volume = 0.035) {
+    async function playTone(frequency, duration, volume = 0.035) {
       try {
-        audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioContext ||= new AudioContextClass();
+        if (audioContext.state !== "running") {
+          await audioContext.resume();
+        }
         const oscillator = audioContext.createOscillator();
         const gain = audioContext.createGain();
         oscillator.type = "sine";
@@ -261,6 +274,34 @@
           life: 24,
           size: 2 + Math.random() * 3
         });
+      }
+    }
+
+    function startPauseFeedback(type) {
+      feedbackType = type;
+      feedbackElapsed = 0;
+      feedbackParticles = [];
+      const burstColor = type === "success" ? "#7ee8a8" : "#ff7b7b";
+
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * 2 * i) / 18 + Math.random() * 0.25;
+        const speed = 1.8 + Math.random() * 2.8;
+        feedbackParticles.push({
+          x: birdX,
+          y: birdY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 42,
+          size: 3 + Math.random() * 4,
+          color: burstColor
+        });
+      }
+
+      if (type === "success") {
+        playTone(880, 0.12, 0.055);
+        setTimeout(() => playTone(1040, 0.14, 0.045), 70);
+      } else {
+        playTone(130, 0.22, 0.07);
       }
     }
 
@@ -299,6 +340,9 @@
         pendingEndState = null;
         collisionPauseRemaining = 0;
         endScreenRiseRemaining = 0;
+        feedbackType = null;
+        feedbackElapsed = 0;
+        feedbackParticles = [];
         shakeTime = 0;
         pipes = [];
         spawnTimer = 0;
@@ -363,6 +407,9 @@
       pendingEndState = null;
       collisionPauseRemaining = 0;
       endScreenRiseRemaining = 0;
+      feedbackType = null;
+      feedbackElapsed = 0;
+      feedbackParticles = [];
       endlessMode = false;
       gameStarted = true;
       lastFrameTime = 0;
@@ -461,6 +508,7 @@
               pendingEndState = "levelComplete";
             }
             collisionPauseRemaining = 60;
+            startPauseFeedback("success");
             return;
           }
         }
@@ -697,6 +745,59 @@
       ctx.restore();
     }
 
+    function drawPauseFeedback() {
+      if (!feedbackType) return;
+
+      const progress = Math.min(feedbackElapsed / 60, 1);
+      ctx.save();
+
+      for (const particle of feedbackParticles) {
+        ctx.globalAlpha = Math.max(0, particle.life / 42);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (feedbackType === "success") {
+        const ringRadius = 18 + progress * 52;
+        ctx.strokeStyle = `rgba(126,232,168,${1 - progress * 0.55})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(birdX, birdY, ringRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "white";
+        ctx.strokeStyle = "#23895b";
+        ctx.lineWidth = 5;
+        ctx.font = "900 20px Arial";
+        ctx.textAlign = "center";
+        ctx.strokeText("PASSED", birdX, birdY - 42);
+        ctx.fillText("PASSED", birdX, birdY - 42);
+
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = "#23895b";
+        ctx.font = "900 22px Arial";
+        ctx.strokeText("+1", birdX + 34, birdY - 18);
+        ctx.fillText("+1", birdX + 34, birdY - 18);
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,0.94)";
+        ctx.strokeStyle = "#a83b43";
+        ctx.lineWidth = 5;
+        ctx.font = "900 24px Arial";
+        ctx.textAlign = "center";
+        ctx.strokeText("OUCH!", birdX, birdY - 42);
+        ctx.fillText("OUCH!", birdX, birdY - 42);
+
+        ctx.font = "900 18px Arial";
+        ctx.strokeText(lives + " LIFE" + (lives === 1 ? "" : "S") + " LEFT", birdX + 5, birdY - 66);
+        ctx.fillText(lives + " LIFE" + (lives === 1 ? "" : "S") + " LEFT", birdX + 5, birdY - 66);
+      }
+
+      ctx.restore();
+    }
+
     function drawSplash() {
       drawBackground();
 
@@ -736,7 +837,7 @@
 
     function drawEndScreen() {
       if (lifeLost) {
-        drawLifeLostScreen();
+        drawFailedScreen();
         return;
       }
       if (gameOver) {
@@ -788,7 +889,7 @@
       return (1 - eased) * DESIGN_H;
     }
 
-    function drawLifeLostScreen() {
+    function drawFailedScreen() {
       const centerY = DESIGN_H / 2;
       ctx.fillStyle = "rgba(13,42,59,0.56)";
       ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
@@ -799,8 +900,8 @@
       ctx.strokeStyle = "#337d9a";
       ctx.lineWidth = 5;
       ctx.font = "900 36px Arial";
-      ctx.strokeText("LIFE LOST", DESIGN_W / 2, centerY - 75);
-      ctx.fillText("LIFE LOST", DESIGN_W / 2, centerY - 75);
+      ctx.strokeText("FAILED", DESIGN_W / 2, centerY - 75);
+      ctx.fillText("FAILED", DESIGN_W / 2, centerY - 75);
 
       ctx.fillStyle = "#fff";
       ctx.beginPath();
@@ -907,10 +1008,27 @@
 
       if (pendingEndState) {
         collisionPauseRemaining -= dt;
+        feedbackElapsed += dt;
+        for (let i = feedbackParticles.length - 1; i >= 0; i--) {
+          feedbackParticles[i].x += feedbackParticles[i].vx * dt;
+          feedbackParticles[i].y += feedbackParticles[i].vy * dt;
+          feedbackParticles[i].vy += 0.055 * dt;
+          feedbackParticles[i].life -= dt;
+          if (feedbackParticles[i].life <= 0) feedbackParticles.splice(i, 1);
+        }
         drawBackground();
         drawPipes();
         drawBird();
         drawScore();
+        ctx.fillStyle = feedbackType === "failure"
+          ? "rgba(60,20,28,0.34)"
+          : "rgba(20,60,48,0.22)";
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        if (feedbackType === "failure" && feedbackElapsed < 12) {
+          ctx.fillStyle = `rgba(255,74,74,${0.35 * (1 - feedbackElapsed / 12)})`;
+          ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        }
+        drawPauseFeedback();
 
         if (collisionPauseRemaining <= 0) {
           if (pendingEndState === "gameOver") {
@@ -925,6 +1043,9 @@
           endScreenRiseRemaining = 30;
           pendingEndState = null;
           collisionPauseRemaining = 0;
+          feedbackType = null;
+          feedbackElapsed = 0;
+          feedbackParticles = [];
         } else {
           if (shakeTime > 0) ctx.restore();
           animFrameId = requestAnimationFrame(loop);
