@@ -149,19 +149,21 @@
         drawBird();
         drawScore();
         drawEndScreen();
+      } else if (pendingEndState) {
+        drawBackground();
+        drawPipes();
+        drawBird();
+        drawScore();
       }
     }
 
     function loseLife() {
-      if (gameOver || lifeLost || levelComplete || gameWon) return;
+      if (gameOver || lifeLost || pendingEndState || levelComplete || gameWon) return;
       lives--;
       shakeTime = 18;
       playTone(150, 0.22, 0.06);
-      if (lives <= 0) {
-        triggerGameOver();
-      } else {
-        lifeLost = true;
-      }
+      pendingEndState = lives <= 0 ? "gameOver" : "lifeLost";
+      collisionPauseRemaining = 60;
     }
 
     function triggerGameOver() {
@@ -209,16 +211,18 @@
       { name: "Crosswinds", sky: ["#495769", "#7d929a", "#c5d5cb"], clouds: "rgba(236,245,242,0.58)", hills: "#496d70", ground: "#bdac83", grass: "#809b70", edge: "#586e54", pipe: ["#377c71", "#79c6a5", "#55a98d", "#28665f", "#3c8a77", "#24564f"], wind: "#e8fbff" },
       { name: "Aurora", sky: ["#102b53", "#236a83", "#66b6a1"], clouds: "rgba(190,255,232,0.45)", hills: "#28556c", ground: "#d19a68", grass: "#edc16e", edge: "#a7684f", pipe: ["#236e8d", "#7be0d0", "#43b8aa", "#1d546f", "#328a86", "#17465e"], stars: true, wind: "#baffec" }
     ];
-    const LEVEL_RULES = ["steady pipes", "slightly tighter gaps", "occasional bumpers", "bumpers + light wind", "moving bumpers + gentle drift"];
+    const LEVEL_RULES = ["steady pipes", "slightly tighter gaps", "steady pipes", "light wind", "gentle drift"];
     const MAX_LIVES = 3;
     let lives = MAX_LIVES;
     let level = 1;
     let levelComplete = false;
     let gameWon = false;
     let lifeLost = false;
+    let pendingEndState = null;
+    let collisionPauseRemaining = 0;
+    let endScreenRiseRemaining = 0;
     let endlessMode = false;
     let spawnTimer = 0;
-    let pipeSerial = 0;
     let wingPhase  = 0;
     let score      = 0;
     let gameOver   = false;
@@ -279,6 +283,7 @@
         animFrameId = requestAnimationFrame(loop);
         return;
       }
+      if (pendingEndState) return;
       if (gameOver) {
         resetGame();
       } else if (levelComplete) {
@@ -291,6 +296,9 @@
         startNextStage();
       } else if (lifeLost) {
         lifeLost = false;
+        pendingEndState = null;
+        collisionPauseRemaining = 0;
+        endScreenRiseRemaining = 0;
         shakeTime = 0;
         pipes = [];
         spawnTimer = 0;
@@ -344,7 +352,6 @@
       velocity   = 0;
       pipes      = [];
       spawnTimer = 0;
-      pipeSerial = 0;
       wingPhase  = 0;
       score      = 0;
       lives = MAX_LIVES;
@@ -353,6 +360,9 @@
       levelComplete = false;
       gameWon = false;
       lifeLost = false;
+      pendingEndState = null;
+      collisionPauseRemaining = 0;
+      endScreenRiseRemaining = 0;
       endlessMode = false;
       gameStarted = true;
       lastFrameTime = 0;
@@ -366,7 +376,6 @@
     function startNextStage() {
       pipes = [];
       spawnTimer = 0;
-      pipeSerial = 0;
       birdY = DESIGN_H * 0.42;
       velocity = jump;
       particles = [];
@@ -405,8 +414,6 @@
         const minH = 40 + amplitude;
         const maxH = DESIGN_H - pipeGap - minH - amplitude;
         const topH = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
-        const sequence = pipeSerial++;
-        const hasHazard = level >= 4 || (level === 3 && sequence % 2 === 1);
         pipes.push({
           x: DESIGN_W,
           top: topH,
@@ -415,13 +422,6 @@
           gap: pipeGap,
           amplitude,
           phase: Math.random() * Math.PI * 2,
-          hazards: hasHazard ? [{
-            offsetX: pipeWidth / 2,
-            offsetY: pipeGap * (level === 3 ? 0.5 : sequence % 2 === 0 ? 0.38 : 0.62),
-            radius: 8,
-            amplitude: level >= 5 ? 6 : 0,
-            phase: Math.random() * Math.PI * 2
-          }] : [],
           passed: false
         });
       }
@@ -447,17 +447,6 @@
           }
         }
 
-        for (const hazard of pipes[i].hazards) {
-          const hazardX = pipes[i].x + hazard.offsetX;
-          const hazardY = getHazardY(pipes[i], hazard);
-          const dx = birdX - hazardX;
-          const dy = birdY - hazardY;
-          if (dx * dx + dy * dy < (birdRadius + hazard.radius) ** 2) {
-            loseLife();
-            return;
-          }
-        }
-
         // Score
         if (!pipes[i].passed && pipes[i].x + pipeWidth < birdX) {
           score++;
@@ -467,10 +456,11 @@
           playTone(760, 0.12, 0.045);
           if (!endlessMode && score % PIPES_PER_LEVEL === 0) {
             if (level === TOTAL_LEVELS) {
-              gameWon = true;
+              pendingEndState = "gameWon";
             } else {
-              levelComplete = true;
+              pendingEndState = "levelComplete";
             }
+            collisionPauseRemaining = 60;
             return;
           }
         }
@@ -480,11 +470,6 @@
           pipes.splice(i, 1);
         }
       }
-    }
-
-    function getHazardY(pipe, hazard) {
-      return pipe.top + hazard.offsetY +
-        Math.sin(worldOffset * 0.018 + hazard.phase) * hazard.amplitude;
     }
 
     /* ============================================================
@@ -517,37 +502,7 @@
         ctx.strokeRect(pipe.x - capExtra/2, pipe.top - capH, pipeWidth + capExtra, capH);
         ctx.strokeRect(pipe.x - capExtra/2, DESIGN_H - pipe.bottom, pipeWidth + capExtra, capH);
 
-        pipe.hazards.forEach(hazard => {
-          drawHazard(pipe.x + hazard.offsetX, getHazardY(pipe, hazard), hazard.radius);
-        });
       });
-    }
-
-    function drawHazard(x, y, radius) {
-      ctx.save();
-      ctx.shadowColor = "rgba(228,69,67,0.65)";
-      ctx.shadowBlur = 7;
-      ctx.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const angle = -Math.PI / 2 + i * Math.PI / 6 + worldOffset * 0.012;
-        const pointRadius = i % 2 === 0 ? radius * 1.15 : radius * 0.68;
-        const pointX = x + Math.cos(angle) * pointRadius;
-        const pointY = y + Math.sin(angle) * pointRadius;
-        if (i === 0) ctx.moveTo(pointX, pointY);
-        else ctx.lineTo(pointX, pointY);
-      }
-      ctx.closePath();
-      ctx.fillStyle = "#f36a62";
-      ctx.strokeStyle = "#a83b43";
-      ctx.lineWidth = 1.5;
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = "#ffd1a8";
-      ctx.beginPath();
-      ctx.arc(x - radius * 0.2, y - radius * 0.2, radius * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     }
 
     function drawBird() {
@@ -719,8 +674,10 @@
       ctx.lineWidth = 7;
       ctx.textAlign = "center";
       ctx.font = "700 14px Arial";
-      const themeName = LEVEL_THEMES[Math.min(level - 1, TOTAL_LEVELS - 1)].name.toUpperCase();
-      ctx.fillText(endlessMode ? "ENDLESS MODE" : "LEVEL " + level + " - " + themeName, DESIGN_W / 2, 30);
+      ctx.textAlign = "left";
+      ctx.strokeText(endlessMode ? "ENDLESS" : "LEVEL " + level, 24, 30);
+      ctx.fillText(endlessMode ? "ENDLESS" : "LEVEL " + level, 24, 30);
+      ctx.textAlign = "center";
       ctx.font = "900 48px Arial";
       ctx.strokeText(String(score), DESIGN_W / 2, 78);
       ctx.fillText(String(score), DESIGN_W / 2, 78);
@@ -790,12 +747,13 @@
       ctx.fillStyle = "rgba(18,48,65,0.46)";
       ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
       ctx.save();
+      ctx.translate(0, getEndScreenRiseOffset());
       ctx.textAlign = "center";
       ctx.fillStyle = "white";
       ctx.strokeStyle = "#337d9a";
       ctx.lineWidth = 5;
       ctx.font = "900 34px Arial";
-      const title = gameWon ? "YOU WIN!" : "LEVEL " + level + " CLEAR!";
+      const title = "LEVEL " + level + " PASSED!";
       ctx.strokeText(title, DESIGN_W / 2, DESIGN_H / 2 - 68);
       ctx.fillText(title, DESIGN_W / 2, DESIGN_H / 2 - 68);
 
@@ -823,11 +781,19 @@
       ctx.restore();
     }
 
+    function getEndScreenRiseOffset() {
+      if (endScreenRiseRemaining <= 0) return 0;
+      const progress = 1 - endScreenRiseRemaining / 30;
+      const eased = 1 - Math.pow(1 - progress, 3);
+      return (1 - eased) * DESIGN_H;
+    }
+
     function drawLifeLostScreen() {
       const centerY = DESIGN_H / 2;
       ctx.fillStyle = "rgba(13,42,59,0.56)";
       ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
       ctx.save();
+      ctx.translate(0, getEndScreenRiseOffset());
       ctx.textAlign = "center";
       ctx.fillStyle = "white";
       ctx.strokeStyle = "#337d9a";
@@ -857,8 +823,8 @@
       const centerY = DESIGN_H / 2;
       ctx.fillStyle = "rgba(13,42,59,0.62)";
       ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
-
       ctx.save();
+      ctx.translate(0, getEndScreenRiseOffset());
       ctx.textAlign = "center";
       ctx.fillStyle = "#d9f7ff";
       ctx.font = "700 12px Arial";
@@ -939,6 +905,33 @@
         ctx.translate((Math.random() - 0.5) * 8 * (shakeTime / 18), (Math.random() - 0.5) * 8 * (shakeTime / 18));
       }
 
+      if (pendingEndState) {
+        collisionPauseRemaining -= dt;
+        drawBackground();
+        drawPipes();
+        drawBird();
+        drawScore();
+
+        if (collisionPauseRemaining <= 0) {
+          if (pendingEndState === "gameOver") {
+            triggerGameOver();
+          } else if (pendingEndState === "lifeLost") {
+            lifeLost = true;
+          } else if (pendingEndState === "gameWon") {
+            gameWon = true;
+          } else if (pendingEndState === "levelComplete") {
+            levelComplete = true;
+          }
+          endScreenRiseRemaining = 30;
+          pendingEndState = null;
+          collisionPauseRemaining = 0;
+        } else {
+          if (shakeTime > 0) ctx.restore();
+          animFrameId = requestAnimationFrame(loop);
+          return;
+        }
+      }
+
       if (gameOver || levelComplete || gameWon || lifeLost) {
         drawBackground();
         drawPipes();
@@ -946,7 +939,12 @@
         drawScore();
         drawEndScreen();
         if (shakeTime > 0) ctx.restore();
-        animFrameId = null;
+        if (endScreenRiseRemaining > 0) {
+          endScreenRiseRemaining = Math.max(0, endScreenRiseRemaining - dt);
+          animFrameId = requestAnimationFrame(loop);
+        } else {
+          animFrameId = null;
+        }
         return;
       }
 

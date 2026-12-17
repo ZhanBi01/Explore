@@ -142,8 +142,10 @@
     #btn-hard { background-color: #ff4757; color: white; }
 
     #submit-answer-btn {
-      padding: 8px 12px;
-      font-size: 15px;
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 18px;
+      font-size: 18px;
       font-weight: 800;
       border: 2px solid rgba(255,255,255,0.5);
       border-radius: 8px;
@@ -190,22 +192,20 @@
     }
 
     #input-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       align-items: center;
-      justify-content: center;
       gap: 8px;
       width: 100%;
     }
 
     /* Input text box (>= 16px prevents iOS Safari zoom) */
     #answerInput {
-      flex: 1 1 140px;
+      width: 100%;
+      height: 52px;
       padding: 8px 12px;
       font-size: 22px;
       font-weight: bold;
-      width: 180px;
-      min-width: 80px;
-      max-width: 180px;
       text-align: center;
       border: 3px solid #fff;
       border-radius: 8px;
@@ -228,19 +228,23 @@
     }
 
     #toggle-keypad-btn {
+      width: 100%;
+      height: 52px;
       padding: 8px 12px;
-      font-size: 14px;
-      font-weight: bold;
-      border: 2px solid rgba(255,255,255,0.45);
+      font-size: 18px;
+      font-weight: 800;
+      border: 2px solid rgba(255,255,255,0.5);
       border-radius: 8px;
-      background-color: #34495e;
-      color: #ecf0f1;
+      background: linear-gradient(180deg, #6cb6ff, #3f8fd8);
+      color: #102d49;
       cursor: pointer;
       touch-action: manipulation;
       white-space: nowrap;
+      box-shadow: 0 3px 0 #28679f;
     }
     #toggle-keypad-btn:active {
-      transform: scale(0.96);
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #28679f;
     }
 
     /* Compact Mobile Touch Keypad (2 rows x 6 cols) */
@@ -359,7 +363,7 @@
       <div id="input-row">
         <input type="text" inputmode="numeric" pattern="[0-9]*" id="answerInput" placeholder="Answer..." autocomplete="off">
         <button type="button" id="submit-answer-btn">Pop</button>
-        <button type="button" id="toggle-keypad-btn">🔢 Pad</button>
+        <button type="button" id="toggle-keypad-btn">Pad</button>
       </div>
 
       <div id="mobile-keypad">
@@ -421,12 +425,12 @@
         mobileKeypad.style.display = "grid";
         answerInput.readOnly = true;
         answerInput.placeholder = "Tap numbers below";
-        toggleKeypadBtn.textContent = "⌨️ Keyboard";
+        toggleKeypadBtn.textContent = "Keyboard";
       } else {
         mobileKeypad.style.display = "none";
         answerInput.readOnly = false;
         answerInput.placeholder = "Type answer...";
-        toggleKeypadBtn.textContent = "🔢 Pad";
+        toggleKeypadBtn.textContent = "Pad";
       }
       resizeCanvas();
     }
@@ -611,7 +615,7 @@
       uiContainer.style.display = "flex";
       canvasContainer.style.display = "flex";
       controlsArea.style.display = "flex";
-      inputRow.style.display = "flex";
+      inputRow.style.display = "grid";
       gameoverActions.style.display = "none";
 
       syncKeypadMode();
@@ -845,23 +849,11 @@
 
       for (let i = 0; i < balloons.length; i++) {
         const b = balloons[i];
-        const balloonGradient = ctx.createRadialGradient(
-          b.x - b.radius * 0.35,
-          b.y - b.radius * 0.42,
-          b.radius * 0.08,
-          b.x,
-          b.y,
-          b.radius * 1.15
-        );
-        balloonGradient.addColorStop(0, b.color.light);
-        balloonGradient.addColorStop(0.55, b.color.base);
-        balloonGradient.addColorStop(1, b.color.dark);
-
         ctx.save();
         ctx.shadowColor = "rgba(28,66,92,0.2)";
         ctx.shadowBlur = 9;
         ctx.shadowOffsetY = 4;
-        ctx.fillStyle = balloonGradient;
+        ctx.fillStyle = b.color.base;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -885,11 +877,6 @@
         ctx.moveTo(b.x, b.y + b.radius + 10);
         ctx.lineTo(b.x, b.y + b.radius + 35);
         ctx.stroke();
-
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        ctx.beginPath();
-        ctx.ellipse(b.x - b.radius * 0.38, b.y - b.radius * 0.32, b.radius * 0.18, b.radius * 0.34, -0.35, 0, Math.PI * 2);
-        ctx.fill();
 
         ctx.fillStyle = "white";
         ctx.font = "bold 17px Arial";
