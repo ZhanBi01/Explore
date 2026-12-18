@@ -148,7 +148,7 @@
       padding: 8px 4px;
       font-size: clamp(15px, 4vw, 18px);
       font-weight: 800;
-      border: 2px solid rgba(255,255,255,0.5);
+      border: 1px solid rgba(255,255,255,0.5);
       border-radius: 12px;
       background: #20b966;
       color: #ffffff;
@@ -242,7 +242,7 @@
       padding: 6px 4px;
       font-size: clamp(12px, 3.5vw, 15px);
       font-weight: 800;
-      border: 2px solid rgba(255,255,255,0.5);
+      border: 1px solid rgba(255,255,255,0.5);
       border-radius: 12px;
       background: #3f8fd8;
       color: #ffffff;
@@ -254,8 +254,8 @@
       align-items: center;
       justify-content: center;
       gap: 3px;
-      grid-column: 4;
-      grid-row: 1;
+      grid-column: 1;
+      grid-row: 4;
     }
     #toggle-keypad-btn:active {
       background: #6cb6ff;
@@ -266,7 +266,7 @@
       height: 48px;
       min-width: 92px;
       padding: 6px 10px;
-      border: 2px solid rgba(255,255,255,0.5);
+      border: 1px solid rgba(255,255,255,0.5);
       border-radius: 12px;
       background: #3f8fd8;
       color: #ffffff;
@@ -327,6 +327,8 @@
       background: #c9434f;
       border-color: rgba(255,205,209,0.38);
       font-size: clamp(18px, 5vw, 22px);
+      grid-column: 4;
+      grid-row: 1;
     }
     .key-btn.key-clear:active {
       background-color: #e74c3c;
@@ -547,7 +549,9 @@
 
       if (gameOver) {
         drawFrame();
-        drawGameOverScreen();
+        if (!endAnimation) {
+          drawGameOverScreen();
+        }
       }
     }
 
@@ -581,6 +585,7 @@
     let feedbackTimer = 0;
     let gameOver = false;
     let gameStarted = false;
+    let endAnimation = null;
     let countdownInterval = null;
     let animFrameId = null;
     let lastFrameTime = 0;
@@ -656,6 +661,7 @@
       stopTimers();
       gameStarted = false;
       gameOver = false;
+      endAnimation = null;
       uiContainer.style.display = "none";
       canvasContainer.style.display = "none";
       controlsArea.style.display = "none";
@@ -692,6 +698,7 @@
       particles = [];
       feedbackTimer = 0;
       feedbackText = "";
+      endAnimation = null;
       timeLeft = 120;
       gameOver = false;
       gameStarted = true;
@@ -741,10 +748,35 @@
       answerInput.blur();
       inputRow.style.display = "none";
       mobileKeypad.style.display = "none";
-      gameoverActions.style.display = "flex";
+      gameoverActions.style.display = "none";
+
+      const accuracy = totalBalloonsSpawned > 0
+        ? Math.round((correctPops / totalBalloonsSpawned) * 100)
+        : 0;
+      const success = accuracy >= 80;
+      const confetti = [];
+      if (success) {
+        for (let i = 0; i < 48; i++) {
+          confetti.push({
+            x: canvasWorldWidth / 2 + (Math.random() - 0.5) * 120,
+            y: DESIGN_H * 0.42,
+            vx: (Math.random() - 0.5) * 7,
+            vy: -4 - Math.random() * 5,
+            rotation: Math.random() * Math.PI * 2,
+            size: 5 + Math.random() * 7,
+            color: ["#2ed573", "#ffd166", "#1e90ff", "#ff6b81", "#ffffff"][i % 5]
+          });
+        }
+      }
+      endAnimation = {
+        kind: success ? "success" : "failure",
+        startedAt: performance.now(),
+        duration: 1000,
+        confetti
+      };
       resizeCanvas();
       drawFrame();
-      drawGameOverScreen();
+      animFrameId = requestAnimationFrame(loop);
     }
 
     // Lock focus back to the input box if desktop player clicks canvas during active play
@@ -1017,7 +1049,19 @@
     function loop(timestamp) {
       if (gameOver) {
         drawFrame();
-        drawGameOverScreen();
+        if (endAnimation) {
+          const elapsed = performance.now() - endAnimation.startedAt;
+          drawEndAnimation(endAnimation, Math.min(elapsed / endAnimation.duration, 1));
+          if (elapsed < endAnimation.duration) {
+            animFrameId = requestAnimationFrame(loop);
+          } else {
+            endAnimation = null;
+            drawGameOverScreen();
+            gameoverActions.style.display = "flex";
+          }
+        } else {
+          drawGameOverScreen();
+        }
         return;
       }
 
@@ -1060,6 +1104,80 @@
 
       drawFrame();
       animFrameId = requestAnimationFrame(loop);
+    }
+
+    function drawEndAnimation(animation, progress) {
+      ctx.save();
+      const centerX = canvasWorldWidth / 2;
+      const centerY = DESIGN_H / 2;
+
+      if (animation.kind === "success") {
+        ctx.fillStyle = `rgba(46, 213, 115, ${0.18 * (1 - progress * 0.45)})`;
+        ctx.fillRect(0, 0, canvasWorldWidth, DESIGN_H);
+
+        const ringScale = 0.2 + progress * 1.1;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY - 28, 58 * ringScale, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, 0.75 - progress * 0.55)})`;
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "#2ed573";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(centerX - 28 * ringScale, centerY - 28);
+        ctx.lineTo(centerX - 8 * ringScale, centerY - 8);
+        ctx.lineTo(centerX + 34 * ringScale, centerY - 50);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 10;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        animation.confetti.forEach((piece) => {
+          const time = progress;
+          const x = piece.x + piece.vx * time * 28;
+          const y = piece.y + piece.vy * time * 28 + 380 * time * time;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(piece.rotation + time * 8);
+          ctx.fillStyle = piece.color;
+          ctx.fillRect(-piece.size / 2, -piece.size / 3, piece.size, piece.size * 0.66);
+          ctx.restore();
+        });
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 42px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("You won!", centerX, centerY + 75);
+      } else {
+        const shake = progress < 0.7 ? Math.sin(progress * 38) * (1 - progress) * 12 : 0;
+        ctx.translate(shake, 0);
+        ctx.fillStyle = `rgba(255, 71, 87, ${0.18 + 0.12 * Math.sin(progress * Math.PI)})`;
+        ctx.fillRect(-20, 0, canvasWorldWidth + 40, DESIGN_H);
+
+        ctx.beginPath();
+        ctx.arc(centerX, centerY - 28, 58 * (0.55 + progress * 0.45), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 71, 87, 0.95)";
+        ctx.fill();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 10;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(centerX - 20, centerY - 48);
+        ctx.lineTo(centerX + 20, centerY - 8);
+        ctx.moveTo(centerX + 20, centerY - 48);
+        ctx.lineTo(centerX - 20, centerY - 8);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 42px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("You Failed!", centerX, centerY + 75);
+      }
+      ctx.restore();
+      ctx.textAlign = "left";
     }
 
     function drawGameOverScreen() {
