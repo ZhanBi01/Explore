@@ -84,7 +84,7 @@
     /* Main Menu Screen Layout */
     #menu-screen {
       width: 100%;
-      max-width: 500px;
+      max-width: none;
       flex: 1 1 auto;
       max-height: 600px;
       background:
@@ -143,22 +143,27 @@
 
     #submit-answer-btn {
       width: 100%;
-      min-height: 52px;
-      padding: 10px 18px;
-      font-size: 18px;
+      height: 100%;
+      min-height: 0;
+      padding: 8px 4px;
+      font-size: clamp(15px, 4vw, 18px);
       font-weight: 800;
       border: 2px solid rgba(255,255,255,0.5);
-      border-radius: 8px;
-      background: linear-gradient(180deg, #41df92, #20b966);
-      color: #103c2b;
+      border-radius: 12px;
+      background: #20b966;
+      color: #ffffff;
       cursor: pointer;
       touch-action: manipulation;
-      white-space: nowrap;
-      box-shadow: 0 3px 0 #147d47;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      grid-column: 4;
+      grid-row: 2 / 5;
     }
     #submit-answer-btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 1px 0 #147d47;
+      background: #41df92;
     }
 
     /* Responsive Canvas Wrapper (hidden until game starts) */
@@ -174,6 +179,8 @@
 
     canvas {
       display: block;
+      width: 100%;
+      height: 100%;
       background: linear-gradient(to top, #a1c4fd 0%, #c2e9fb 100%);
       border: 3px solid #fff;
       border-radius: 10px;
@@ -193,24 +200,25 @@
 
     #input-row {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 8px;
       width: 100%;
+      max-width: none;
     }
 
     /* Input text box (>= 16px prevents iOS Safari zoom) */
     #answerInput {
       width: 100%;
-      height: 52px;
-      padding: 8px 12px;
-      font-size: 22px;
+      height: 56px;
+      padding: 8px 10px;
+      font-size: clamp(20px, 5vw, 24px);
       font-weight: bold;
       text-align: center;
-      border: 3px solid #fff;
-      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,0.82);
+      border-radius: 12px;
       outline: none;
-      background-color: #34495e;
+      background-color: rgba(52,73,94,0.96);
       color: white;
       -webkit-user-select: text;
       user-select: text;
@@ -229,41 +237,74 @@
 
     #toggle-keypad-btn {
       width: 100%;
-      height: 52px;
-      padding: 8px 12px;
-      font-size: 18px;
+      height: 48px;
+      min-height: 0;
+      padding: 6px 4px;
+      font-size: clamp(12px, 3.5vw, 15px);
       font-weight: 800;
       border: 2px solid rgba(255,255,255,0.5);
-      border-radius: 8px;
-      background: linear-gradient(180deg, #6cb6ff, #3f8fd8);
-      color: #102d49;
+      border-radius: 12px;
+      background: #3f8fd8;
+      color: #ffffff;
       cursor: pointer;
       touch-action: manipulation;
       white-space: nowrap;
-      box-shadow: 0 3px 0 #28679f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      grid-column: 4;
+      grid-row: 1;
     }
     #toggle-keypad-btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 1px 0 #28679f;
+      background: #6cb6ff;
     }
 
-    /* Compact Mobile Touch Keypad (2 rows x 6 cols) */
+    #toggle-keypad-inline {
+      display: none;
+      height: 48px;
+      min-width: 92px;
+      padding: 6px 10px;
+      border: 2px solid rgba(255,255,255,0.5);
+      border-radius: 12px;
+      background: #3f8fd8;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      align-items: center;
+      justify-content: center;
+    }
+    #toggle-keypad-inline:active {
+      background: #6cb6ff;
+    }
+
+    /* Phone keypad with dedicated right-side keyboard and Enter controls */
     #mobile-keypad {
       display: none;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(4, 48px);
       gap: 6px;
       width: 100%;
-      max-width: 440px;
+      max-width: none;
+      margin: 0 auto;
+      padding: 8px;
+      border-radius: 18px;
+      background: rgba(12,26,42,0.42);
+      border: 1px solid rgba(255,255,255,0.12);
     }
     .key-btn {
-      height: 46px;
-      font-size: 20px;
-      font-weight: bold;
-      border: none;
-      border-radius: 8px;
-      background-color: #3b536b;
+      min-width: 64px;
+      height: 48px;
+      font-size: clamp(21px, 6vw, 25px);
+      font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      background: #3b536b;
       color: #fff;
-      box-shadow: 0 3px 0 #1f2d3a;
       cursor: pointer;
       touch-action: manipulation;
       display: flex;
@@ -271,22 +312,21 @@
       justify-content: center;
     }
     .key-btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 1px 0 #1f2d3a;
-      background-color: #4b6782;
+      background: #536f89;
     }
     .key-btn.key-action {
-      background-color: #e67e22;
-      box-shadow: 0 3px 0 #a85914;
-      font-size: 18px;
+      background: #df8a1f;
+      color: #ffffff;
+      border-color: rgba(255,235,180,0.38);
+      font-size: clamp(20px, 5vw, 24px);
     }
     .key-btn.key-action:active {
-      background-color: #f39c12;
+      background: #ffc45c;
     }
     .key-btn.key-clear {
-      background-color: #c0392b;
-      box-shadow: 0 3px 0 #86261c;
-      font-size: 17px;
+      background: #c9434f;
+      border-color: rgba(255,205,209,0.38);
+      font-size: clamp(18px, 5vw, 22px);
     }
     .key-btn.key-clear:active {
       background-color: #e74c3c;
@@ -327,9 +367,29 @@
       #game-wrapper {
         gap: 4px;
       }
+      #input-row {
+        max-width: none;
+      }
+      #answerInput {
+        height: 48px;
+        min-height: 48px;
+        font-size: 16px;
+      }
+      #mobile-keypad {
+        grid-template-rows: repeat(4, 44px);
+        gap: 5px;
+        max-width: none;
+        padding: 5px;
+      }
       .key-btn {
-        height: 36px;
-        font-size: 17px;
+        height: 44px;
+        min-width: 54px;
+        font-size: 18px;
+        border-radius: 10px;
+      }
+      #toggle-keypad-btn {
+        height: 44px;
+        font-size: 11px;
       }
       #answerInput {
         padding: 4px 10px;
@@ -362,8 +422,12 @@
     <div id="controls-area">
       <div id="input-row">
         <input type="text" inputmode="numeric" pattern="[0-9]*" id="answerInput" placeholder="Answer..." autocomplete="off">
-        <button type="button" id="submit-answer-btn">Pop</button>
-        <button type="button" id="toggle-keypad-btn">Pad</button>
+        <button type="button" id="toggle-keypad-inline" aria-label="Show touch keypad">
+          <svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <rect x="1" y="2" width="22" height="14" rx="3"></rect>
+            <path d="M5 6h2M9 6h2M13 6h2M17 6h2M5 10h2M9 10h6M17 10h2M7 13h10"></path>
+          </svg>
+        </button>
       </div>
 
       <div id="mobile-keypad">
@@ -372,14 +436,25 @@
         <button type="button" class="key-btn" data-key="3">3</button>
         <button type="button" class="key-btn" data-key="4">4</button>
         <button type="button" class="key-btn" data-key="5">5</button>
-        <button type="button" class="key-btn key-action" data-key="backspace" aria-label="Backspace">⌫</button>
-
         <button type="button" class="key-btn" data-key="6">6</button>
         <button type="button" class="key-btn" data-key="7">7</button>
         <button type="button" class="key-btn" data-key="8">8</button>
         <button type="button" class="key-btn" data-key="9">9</button>
-        <button type="button" class="key-btn" data-key="0">0</button>
         <button type="button" class="key-btn key-clear" data-key="clear" aria-label="Clear">C</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-action" data-key="backspace" aria-label="Backspace">⌫</button>
+        <button type="button" id="toggle-keypad-btn" aria-label="Switch to keyboard">
+          <svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <rect x="1" y="2" width="22" height="14" rx="3"></rect>
+            <path d="M5 6h2M9 6h2M13 6h2M17 6h2M5 10h2M9 10h6M17 10h2M7 13h10"></path>
+          </svg>
+        </button>
+        <button type="button" id="submit-answer-btn" aria-label="Submit answer">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 4v7a4 4 0 0 1-4 4H5"></path>
+            <path d="m9 11-4 4 4 4"></path>
+          </svg>
+        </button>
       </div>
 
       <div id="gameover-actions">
@@ -404,12 +479,13 @@
     const submitAnswerBtn = document.getElementById("submit-answer-btn");
     const mobileKeypad = document.getElementById("mobile-keypad");
     const toggleKeypadBtn = document.getElementById("toggle-keypad-btn");
+    const toggleKeypadInline = document.getElementById("toggle-keypad-inline");
     const gameoverActions = document.getElementById("gameover-actions");
     const btnPlayAgain = document.getElementById("btn-play-again");
     const btnBackMenu = document.getElementById("btn-back-menu");
 
     // Logical design coordinates (keeps gameplay consistent on any screen size)
-    const DESIGN_W = 440;
+    let canvasWorldWidth = 440;
     const DESIGN_H = 540;
 
     // Detect touch-first devices (phones/tablets)
@@ -423,14 +499,18 @@
     function syncKeypadMode() {
       if (keypadVisible) {
         mobileKeypad.style.display = "grid";
+        toggleKeypadInline.style.display = "none";
+        inputRow.style.gridTemplateColumns = "minmax(0, 1fr)";
         answerInput.readOnly = true;
         answerInput.placeholder = "Tap numbers below";
-        toggleKeypadBtn.textContent = "Keyboard";
+        toggleKeypadBtn.setAttribute("aria-label", "Switch to keyboard");
       } else {
         mobileKeypad.style.display = "none";
+        toggleKeypadInline.style.display = "flex";
+        inputRow.style.gridTemplateColumns = "minmax(0, 1fr) auto";
         answerInput.readOnly = false;
         answerInput.placeholder = "Type answer...";
-        toggleKeypadBtn.textContent = "Pad";
+        toggleKeypadBtn.setAttribute("aria-label", "Show touch keypad");
       }
       resizeCanvas();
     }
@@ -442,21 +522,28 @@
       const availH = canvasContainer.clientHeight;
       if (availW <= 0 || availH <= 0) return;
 
-      const scale = Math.min(availW / DESIGN_W, availH / DESIGN_H);
       const dpr = window.devicePixelRatio || 1;
-
-      const cssW = Math.floor(DESIGN_W * scale);
-      const cssH = Math.floor(DESIGN_H * scale);
+      const cssW = Math.floor(availW);
+      const cssH = Math.floor(availH);
 
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
       canvas.style.width = cssW + "px";
       canvas.style.height = cssH + "px";
 
-      // Match top UI bar width to canvas width for clean alignment
-      uiContainer.style.maxWidth = cssW + "px";
-
-      ctx.setTransform((cssW / DESIGN_W) * dpr, 0, 0, (cssH / DESIGN_H) * dpr, 0, 0);
+      const scale = cssH / DESIGN_H;
+      const oldWorldWidth = canvasWorldWidth;
+      canvasWorldWidth = cssW / scale;
+      if (canvasWorldWidth !== oldWorldWidth) {
+        const widthRatio = canvasWorldWidth / oldWorldWidth;
+        balloons.forEach((balloon) => {
+          balloon.x *= widthRatio;
+        });
+        particles.forEach((particle) => {
+          particle.x *= widthRatio;
+        });
+      }
+      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
 
       if (gameOver) {
         drawFrame();
@@ -552,6 +639,11 @@
       } else {
         answerInput.blur();
       }
+    });
+    toggleKeypadInline.addEventListener("click", () => {
+      keypadVisible = true;
+      syncKeypadMode();
+      answerInput.blur();
     });
 
     submitAnswerBtn.addEventListener("click", checkAnswer);
@@ -804,7 +896,7 @@
       let calculatedSpeed = Math.random() * (config.speedMax - config.speedMin) + config.speedMin;
 
       const balloon = {
-        x: Math.random() * (DESIGN_W - radius * 2) + radius,
+        x: Math.random() * (canvasWorldWidth - radius * 2) + radius,
         y: DESIGN_H + radius,
         radius: radius,
         speed: calculatedSpeed,
@@ -818,13 +910,13 @@
     }
 
     function drawFrame() {
-      ctx.clearRect(0, 0, DESIGN_W, DESIGN_H);
+      ctx.clearRect(0, 0, canvasWorldWidth, DESIGN_H);
       const sky = ctx.createLinearGradient(0, 0, 0, DESIGN_H);
       sky.addColorStop(0, "#83d9ef");
       sky.addColorStop(0.58, "#b4e7f2");
       sky.addColorStop(1, "#e5f5ec");
       ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+      ctx.fillRect(0, 0, canvasWorldWidth, DESIGN_H);
 
       const sun = ctx.createRadialGradient(355, 65, 8, 355, 65, 100);
       sun.addColorStop(0, "rgba(255,244,184,0.42)");
@@ -841,8 +933,8 @@
       ctx.beginPath();
       ctx.moveTo(0, 485);
       ctx.quadraticCurveTo(100, 435, 205, 488);
-      ctx.quadraticCurveTo(330, 430, DESIGN_W, 485);
-      ctx.lineTo(DESIGN_W, DESIGN_H);
+      ctx.quadraticCurveTo(330, 430, canvasWorldWidth, 485);
+      ctx.lineTo(canvasWorldWidth, DESIGN_H);
       ctx.lineTo(0, DESIGN_H);
       ctx.closePath();
       ctx.fill();
@@ -900,15 +992,15 @@
       if (feedbackTimer > 0) {
         ctx.save();
         ctx.font = "bold 16px Arial";
-        const badgeWidth = Math.min(ctx.measureText(feedbackText).width + 30, DESIGN_W - 32);
+        const badgeWidth = Math.min(ctx.measureText(feedbackText).width + 30, canvasWorldWidth - 32);
         ctx.fillStyle = "rgba(20,46,66,0.84)";
         ctx.beginPath();
-        ctx.roundRect((DESIGN_W - badgeWidth) / 2, 18, badgeWidth, 34, 17);
+        ctx.roundRect((canvasWorldWidth - badgeWidth) / 2, 18, badgeWidth, 34, 17);
         ctx.fill();
         ctx.fillStyle = feedbackColor;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(feedbackText, DESIGN_W / 2, 35, badgeWidth - 20);
+        ctx.fillText(feedbackText, canvasWorldWidth / 2, 35, badgeWidth - 20);
         ctx.restore();
       }
     }
@@ -972,12 +1064,12 @@
 
     function drawGameOverScreen() {
       ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
-      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+      ctx.fillRect(0, 0, canvasWorldWidth, DESIGN_H);
       ctx.textAlign = "center";
 
       ctx.fillStyle = "#ff4757";
       ctx.font = "bold 40px Arial";
-      ctx.fillText("TIME'S UP!", DESIGN_W / 2, DESIGN_H / 2 - 105);
+      ctx.fillText("TIME'S UP!", canvasWorldWidth / 2, DESIGN_H / 2 - 105);
 
       const accuracy = totalBalloonsSpawned > 0
         ? Math.round((correctPops / totalBalloonsSpawned) * 100)
@@ -1005,24 +1097,24 @@
 
       ctx.fillStyle = "white";
       ctx.font = "18px Arial";
-      ctx.fillText(`Difficulty Preset: ${currentDifficulty.toUpperCase()}`, DESIGN_W / 2, DESIGN_H / 2 - 55);
+      ctx.fillText(`Difficulty Preset: ${currentDifficulty.toUpperCase()}`, canvasWorldWidth / 2, DESIGN_H / 2 - 55);
       ctx.font = "22px Arial";
-      ctx.fillText(`Balloons Spawned: ${totalBalloonsSpawned}`, DESIGN_W / 2, DESIGN_H / 2 - 18);
-      ctx.fillText(`Your Score: ${score}`, DESIGN_W / 2, DESIGN_H / 2 + 16);
+      ctx.fillText(`Balloons Spawned: ${totalBalloonsSpawned}`, canvasWorldWidth / 2, DESIGN_H / 2 - 18);
+      ctx.fillText(`Your Score: ${score}`, canvasWorldWidth / 2, DESIGN_H / 2 + 16);
 
       ctx.font = "bold 26px Arial";
-      ctx.fillText(`Accuracy: ${accuracy}%`, DESIGN_W / 2, DESIGN_H / 2 + 54);
+      ctx.fillText(`Accuracy: ${accuracy}%`, canvasWorldWidth / 2, DESIGN_H / 2 + 54);
 
       ctx.font = "18px Arial";
-      ctx.fillText(`Best streak: ${bestStreak}`, DESIGN_W / 2, DESIGN_H / 2 + 88);
+      ctx.fillText(`Best streak: ${bestStreak}`, canvasWorldWidth / 2, DESIGN_H / 2 + 88);
 
       ctx.fillStyle = gradeColor;
       ctx.font = "bold 30px Arial";
-      ctx.fillText(gradeText, DESIGN_W / 2, DESIGN_H / 2 + 128);
+      ctx.fillText(gradeText, canvasWorldWidth / 2, DESIGN_H / 2 + 128);
 
       ctx.font = "16px Arial";
       ctx.fillStyle = "#bbb";
-      ctx.fillText("Tap Play Again below to retry", DESIGN_W / 2, DESIGN_H / 2 + 166);
+      ctx.fillText("Tap Play Again below to retry", canvasWorldWidth / 2, DESIGN_H / 2 + 166);
 
       ctx.textAlign = "left";
     }
